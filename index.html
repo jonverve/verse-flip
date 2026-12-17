@@ -89,24 +89,25 @@ article a{color:inherit;text-decoration:none}
  <button id="back">Back</button>
 </section>
 <script>
-const VERSION="v008", TOP=7, $=id=>document.getElementById(id), deck=$("deck");
+const VERSION="v009", TOP=7, $=id=>document.getElementById(id), deck=$("deck");
 const get=(k,d)=>{try{return JSON.parse(localStorage.getItem("vr."+k))??d}catch{return d}};
 const put=(k,v)=>{try{localStorage.setItem("vr."+k,JSON.stringify(v))}catch{}};
-let verses=get("verses",{}), order=get("order",[]), sheetDays=get("days",[]), fed=get("fed",[]), queue=get("queue",[]), url=get("url",""), sheetUrl=get("sheet","");
+let list=get("list",[]), sheetDays=get("days",[]), fed=get("fed",[]), queue=get("queue",[]), url=get("url",""), sheetUrl=get("sheet","");
 const isSheet=u=>/^https:\/\/docs\.google\.com\/spreadsheets\/d\/[\w-]+/.test(u);
-let cur=0, hidden=false, sel=0, busy=false, failed="", loaded=false;
+let cur=Math.max(0,get("slot",1)-1), hidden=get("hide",false), sel=0, busy=false, failed="", loaded=false;
+const norm=a=>({ref:String(a[0]||""),ver:String(a[1]||""),note:String(a[2]||""),text:String(a[3]||"")});
 
-// The widget sends the verses in the fragment, which never reaches a server.
+// The widget sends what it has cached in the fragment, which never reaches a server.
 function fromLink(){
   const q=new URLSearchParams(location.hash.slice(1));
   let d=null; try{d=JSON.parse(q.get("d"))}catch{}
-  if(d&&Array.isArray(d.v)){
-    verses={}; order=[];
-    for(const [id,ref,ver,text,note] of d.v){verses[id]={ref,ver,text,note};order.push(id)}
-    sheetDays=d.days||[]; fed=d.fed||[];
-    put("verses",verses);put("order",order);put("days",sheetDays);put("fed",fed);
-  }
-  cur=Math.min(TOP-1,Math.max(0,(+q.get("s")||1)-1));
+  if(!d||!Array.isArray(d.v))return;
+  const old=new Map(list.map(v=>[v.ref,v.text]));
+  list=d.v.map(norm).map(v=>({...v,text:v.text||old.get(v.ref)||""}));
+  sheetDays=d.days||[]; fed=d.fed||[]; hidden=!!d.hide; cur=Math.min(TOP-1,Math.max(0,(+d.slot||1)-1));
+  put("list",list);put("days",sheetDays);put("fed",fed);put("slot",cur+1);put("hide",hidden);
+  add({op:"set",slot:cur+1,hide:hidden?1:0});
+  try{history.replaceState(null,"",location.pathname)}catch{}
 }
 const iso=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
 const back=n=>{const d=new Date();d.setHours(12,0,0,0);d.setDate(d.getDate()-n);return iso(d)};
@@ -116,20 +117,21 @@ function daySet(){
   for(const q of queue)if(q.op==="day")q.on?s.add(q.day):s.delete(q.day);
   return s;
 }
-function fullOrder(){
-  const q=queue.filter(x=>x.op==="order").pop(), o=q?q.ids:order;
-  const got=o.filter((i,n)=>verses[i]&&o.indexOf(i)===n);
-  return [...got,...Object.keys(verses).map(Number).filter(i=>!got.includes(i))];
+function ordered(){
+  const q=queue.filter(x=>x.op==="order").pop();
+  if(!q)return list;
+  const by=new Map(list.map(v=>[v.ref,v])), got=q.refs.map(r=>by.get(r)).filter(Boolean);
+  return [...got,...list.filter(v=>!q.refs.includes(v.ref))];
 }
-const slots=()=>fullOrder().slice(0,TOP);
+const slots=()=>ordered().slice(0,TOP);
 function el(t,x,c){const e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;return e}
 const words=t=>hidden?String(t).replace(/([A-Za-z])[A-Za-z\u2019']*/g,"$1"):t;
 
 function drawDeck(){
-  const ids=slots();
-  deck.replaceChildren(...(ids.length?ids:[null]).map(id=>{
-    const a=el("article"), link=el("a",id==null?"Open this page from the card button on your widget.":words(verses[id].text));
-    if(id!=null&&isSheet(sheetUrl)){link.href=sheetUrl;link.target="_blank";link.rel="noopener noreferrer"}
+  const vs=slots();
+  deck.replaceChildren(...(vs.length?vs:[null]).map(v=>{
+    const a=el("article"), link=el("a",v==null?"No verses yet. Open this page from the card button on your widget.":words(v.text));
+    if(v!=null&&isSheet(sheetUrl)){link.href=sheetUrl;link.target="_blank";link.rel="noopener noreferrer"}
     a.append(link);return a}));
   deck.scrollLeft=cur*deck.clientWidth;
 }
@@ -143,11 +145,11 @@ function dots(box,n,set){
   box.replaceChildren(...Array.from({length:n},(_,i)=>el("i",null,(set.has(back(n-1-i))?"on ":"")+(i===n-1?"now":""))));
 }
 function draw(){
-  const ids=slots(), v=ids.length?verses[ids[cur]]:null, set=daySet(), done=set.has(back(0));
+  const vs=slots(), v=vs[Math.min(cur,vs.length-1)]||null, set=daySet(), done=set.has(back(0));
   let streak=0; for(let n=done?0:1;set.has(back(n));n++)streak++;
   let week=0; for(let n=0;n<7;n++)if(set.has(back(n)))week++;
   $("ref").textContent=v?v.ref:"No verses yet";
-  $("tag").textContent=v?(cur+1)+" of "+ids.length+" · "+v.ver+(v.note?" · "+v.note:"")+" · "+VERSION+" · reorder":VERSION;
+  $("tag").textContent=v?(cur+1)+" of "+vs.length+" · "+v.ver+(v.note?" · "+v.note:"")+" · "+VERSION+" · reorder":VERSION;
   ring(done,week,streak); dots($("week"),7,set); dots($("grid"),56,set);
   $("info").textContent=week+" of 7 days · "+set.size+" total";
   $("pasth").textContent="Last 56 days · "+streak+"-day streak";
@@ -159,18 +161,23 @@ function draw(){
   if(!$("order").hidden)drawList();
 }
 function drawList(){
-  const all=fullOrder();
-  const rows=all.map((id,n)=>{const b=el("button",null,n===sel?"sel":"");b.append(el("b",n+1),el("span",verses[id].ref));b.onclick=()=>{sel=n;drawList()};return b});
+  const all=ordered();
+  const rows=all.map((v,n)=>{const b=el("button",null,n===sel?"sel":"");b.append(el("b",n+1),el("span",v.ref));b.onclick=()=>{sel=n;drawList()};return b});
   if(rows.length>TOP)rows.splice(TOP,0,el("p","Stored below the fold"));
   $("list").replaceChildren(...rows);
   $("up").disabled=sel===0; $("down").disabled=sel>=all.length-1;
 }
 function show(id){$("open").hidden=!isSheet(sheetUrl);if(isSheet(sheetUrl))$("open").href=sheetUrl;for(const s of ["reader","order","setup"])$(s).hidden=s!==id;if(id==="reader"){drawDeck()}draw()}
-function go(n){const len=slots().length;if(!len)return;cur=(n+len)%len;deck.scrollTo({left:cur*deck.clientWidth,behavior:"instant"});draw()}
+// The slot and First letters are saved to the sheet too.
+function moved(){put("slot",cur+1);put("hide",hidden);add({op:"set",slot:cur+1,hide:hidden?1:0});sync()}
+function go(n){const len=slots().length;if(!len)return;cur=(n+len)%len;deck.scrollTo({left:cur*deck.clientWidth,behavior:"instant"});draw();moved()}
 
 function take(d){
-  if(!d||d.error||!Array.isArray(d.order)||!Array.isArray(d.days))throw new Error(d&&d.error||"The sheet did not answer");
-  order=d.order;sheetDays=d.days;put("order",order);put("days",sheetDays);if(isSheet(d.url)){sheetUrl=d.url;put("sheet",sheetUrl)}loaded=true;
+  if(!d||d.error||!Array.isArray(d.verses)||!Array.isArray(d.days))throw new Error(d&&d.error||"The sheet did not answer");
+  list=d.verses.map(norm);sheetDays=d.days;put("list",list);put("days",sheetDays);
+  if(!queue.some(x=>x.op==="set")){hidden=d.hide===1;cur=Math.min(TOP-1,Math.max(0,(+d.slot||1)-1));put("slot",cur+1);put("hide",hidden)}
+  if(isSheet(d.url)){sheetUrl=d.url;put("sheet",sheetUrl)}
+  loaded=true;
 }
 async function ask(body){
   const res=await fetch(url,body?{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify(body)}:{cache:"no-store"});
@@ -195,13 +202,13 @@ function add(q){
   queue.push(q);put("queue",queue);
 }
 function move(step){
-  const all=fullOrder(), to=sel+step;
+  const all=ordered().map(v=>v.ref), to=sel+step;
   if(to<0||to>=all.length)return;
-  [all[sel],all[to]]=[all[to],all[sel]];sel=to;add({op:"order",ids:all});drawList();
+  [all[sel],all[to]]=[all[to],all[sel]];sel=to;add({op:"order",refs:all});drawList();
 }
-deck.addEventListener("scroll",()=>{const n=Math.round(deck.scrollLeft/deck.clientWidth);if(n!==cur&&n>=0&&n<slots().length){cur=n;draw()}},{passive:true});
+deck.addEventListener("scroll",()=>{const n=Math.round(deck.scrollLeft/deck.clientWidth);if(n!==cur&&n>=0&&n<slots().length){cur=n;draw();moved()}},{passive:true});
 $("prev").onclick=()=>go(cur-1); $("next").onclick=()=>go(cur+1);
-$("hide").onclick=()=>{hidden=!hidden;drawDeck();draw()};
+$("hide").onclick=()=>{hidden=!hidden;drawDeck();draw();moved()};
 $("recite").onclick=()=>{const day=back(0);add({op:"day",day,on:!daySet().has(day)});draw();sync()};
 $("reload").onclick=()=>url?sync():show("setup");
 $("tag").onclick=()=>{if(slots().length){sel=cur;show("order")}};
@@ -215,7 +222,7 @@ $("save").onclick=()=>{
   if(!/^https:\/\/script\.google\.com\/(a\/macros\/[\w.-]+|macros)\/s\/[\w-]+\/exec$/.test(u)){$("save").textContent="That is not a web app URL";return}
   url=u;put("url",url);failed="";$("save").textContent="Connect";show("reader");sync();
 };
-addEventListener("resize",()=>go(cur));
+addEventListener("resize",()=>{deck.scrollTo({left:cur*deck.clientWidth,behavior:"instant"})});
 addEventListener("hashchange",()=>{fromLink();show("reader");sync()});
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&$("reader").hidden===false)sync()});
 fromLink(); show("reader"); sync();

@@ -1,6 +1,6 @@
 /** @OnlyCurrentDoc */
-// Lets the flip page read and change this one sheet.
-// Columns: A id, B verse (row order = slot order), D recited days.
+// Lets the Verse Ring page read and change this one sheet (Sheet1).
+// A verse, B version, C note, D text (row order = slot order), F recited days, I2 slot, I3 first letters.
 function doGet() { return reply(read()); }
 
 function doPost(e) {
@@ -9,7 +9,8 @@ function doPost(e) {
   try {
     var q = JSON.parse(e.postData.contents);
     if (q.op === 'day') setDay(q.day, q.on === true);
-    else if (q.op === 'order') setOrder(q.ids);
+    else if (q.op === 'order') setOrder(q.refs);
+    else if (q.op === 'set') setSettings(q.slot, q.hide);
     else throw new Error('Unknown request');
     SpreadsheetApp.flush();
     return reply(read());
@@ -24,17 +25,21 @@ function reply(o) {
   return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
 }
 function sheet() { return SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Sheet1'); }
-function rows() { return sheet().getRange('A2:D401').getValues(); }
+function verseRows() {
+  return sheet().getRange('A2:D101').getValues().filter(function (r) { return String(r[0]).trim() !== ''; });
+}
 function iso(v) {
   if (v instanceof Date) return Utilities.formatDate(v, SpreadsheetApp.getActiveSpreadsheet().getSpreadsheetTimeZone(), 'yyyy-MM-dd');
   return /^\d{4}-\d{2}-\d{2}$/.test(String(v)) ? String(v) : '';
 }
 function read() {
-  var r = rows();
+  var s = sheet(), set = s.getRange('I2:I3').getValues();
   return {
     url: SpreadsheetApp.getActiveSpreadsheet().getUrl(),
-    order: r.filter(function (x) { return x[0] !== ''; }).map(function (x) { return Number(x[0]); }),
-    days: r.map(function (x) { return iso(x[3]); }).filter(String)
+    verses: verseRows().map(function (r) { return [String(r[0]), String(r[1]), String(r[2]), String(r[3])]; }),
+    days: s.getRange('F2:F401').getValues().map(function (r) { return iso(r[0]); }).filter(String),
+    slot: Number(set[0][0]) || 1,
+    hide: Number(set[1][0]) === 1 ? 1 : 0
   };
 }
 function setDay(day, on) {
@@ -45,14 +50,18 @@ function setDay(day, on) {
   days = days.slice(-400);
   var out = [];
   for (var i = 0; i < 400; i++) out.push([days[i] || '']);
-  sheet().getRange('D2:D401').setNumberFormat('@').setValues(out);
+  sheet().getRange('F2:F401').setNumberFormat('@').setValues(out);
 }
-function setOrder(ids) {
-  var names = {};
-  rows().forEach(function (x) { if (x[0] !== '') names[Number(x[0])] = x[1]; });
-  var have = Object.keys(names).map(Number).sort(function (a, b) { return a - b; });
-  var got = (ids || []).map(Number).sort(function (a, b) { return a - b; });
+function setOrder(refs) {
+  var rows = verseRows(), by = {};
+  rows.forEach(function (r) { by[String(r[0])] = r; });
+  var have = Object.keys(by).sort(), got = (refs || []).map(String).sort();
   if (JSON.stringify(have) !== JSON.stringify(got)) throw new Error('Verse list does not match the sheet');
-  var out = ids.map(function (id) { return [Number(id), names[Number(id)]]; });
-  sheet().getRange(2, 1, out.length, 2).setValues(out);
+  var out = refs.map(function (ref) { return by[String(ref)]; });
+  sheet().getRange(2, 1, out.length, 4).setValues(out);
+}
+function setSettings(slot, hide) {
+  slot = Math.round(Number(slot));
+  if (!(slot >= 1 && slot <= 7)) throw new Error('Bad slot');
+  sheet().getRange('I2:I3').setValues([[slot], [hide ? 1 : 0]]);
 }
