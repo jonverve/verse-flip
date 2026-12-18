@@ -36,6 +36,7 @@ svg.ring{width:64px;height:64px;flex:none;cursor:pointer}
 #tchart{width:100%;height:auto;flex:none}
 #tgrid{grid-template-columns:repeat(18,1fr)}
 .cap{color:var(--m);font-size:13px}
+#tgrid .mo{grid-column:span 2;font-style:normal;font-size:12px;font-weight:600;color:var(--m);display:flex;align-items:center}
 #tclose{flex:none;width:48px}
 #deck{flex:1;min-height:90px;display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}
 article{flex:0 0 100%;min-width:0;scroll-snap-align:start;scroll-snap-stop:always;overflow-y:auto;padding:8px 20px;font-size:22px;line-height:1.5}
@@ -146,7 +147,7 @@ article a{color:inherit;text-decoration:none}
  <button id="back">Back</button>
 </section>
 <script>
-const VERSION="v013", TOP=7, $=id=>document.getElementById(id), deck=$("deck");
+const VERSION="v014", TOP=7, $=id=>document.getElementById(id), deck=$("deck");
 const get=(k,d)=>{try{return JSON.parse(localStorage.getItem("vr."+k))??d}catch{return d}};
 const put=(k,v)=>{try{localStorage.setItem("vr."+k,JSON.stringify(v))}catch{}};
 let list=get("list",[]), sheetDays=get("days",[]), fed=get("fed",[]), queue=get("queue",[]), url=get("url",""), sheetUrl=get("sheet","");
@@ -155,10 +156,12 @@ let cur=Math.max(0,get("slot",1)-1), hidden=get("hide",false), sel=0, busy=false
 const norm=a=>({ref:String(a[0]||""),ver:String(a[1]||""),note:String(a[2]||""),text:String(a[3]||"")});
 
 // The widget sends what it has cached in the fragment, which never reaches a server.
+let openView=null;
 function fromLink(){
   const q=new URLSearchParams(location.hash.slice(1));
   let d=null; try{d=JSON.parse(q.get("d"))}catch{}
   if(!d||!Array.isArray(d.v))return;
+  openView=d.view==="trend"?"trend":null;
   const old=new Map(list.map(v=>[v.ref,v.text]));
   list=d.v.map(norm).map(v=>({...v,text:v.text||old.get(v.ref)||""}));
   sheetDays=d.days||[]; fed=d.fed||[]; hidden=!!d.hide; cur=Math.min(TOP-1,Math.max(0,(+d.slot||1)-1));
@@ -287,7 +290,10 @@ function drawTrend(){
   const pts=roll.map((v,i)=>X(i).toFixed(1)+","+Y(v).toFixed(1));
   $("tchart").innerHTML=g+`<polygon points="4,${Y(0)} ${pts.join(" ")} ${X(89)},${Y(0)}" fill="var(--t)"/><polyline points="${pts.join(" ")}" fill="none" stroke="var(--r)" stroke-width="2" stroke-linejoin="round"/><circle cx="${X(89)}" cy="${Y(roll[89])}" r="4" fill="var(--r)"/>`;
   $("tchart").setAttribute("aria-label","Days recited per 7 days over the last 90 days, now "+roll[89]+" of 7");
-  dots($("tgrid"),90,set);
+  // This month and the last one start with their name, 2 dots wide.
+  const MON=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"], key=x=>+x.slice(0,4)*12+ +x.slice(5,7)-1, cur=key(back(0)), cells=[];
+  for(let i=0;i<90;i++){const day=back(89-i); if(day.slice(8)==="01"&&key(day)>=cur-1)cells.push(el("em",MON[+day.slice(5,7)-1],"mo"));cells.push(el("i",null,(set.has(day)?"on ":"")+(i===89?"now":"")))}
+  $("tgrid").replaceChildren(...cells);
 }
 $("ring").onclick=()=>show("trend");
 $("ring").onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();show("trend")}};
@@ -366,7 +372,7 @@ $("save").onclick=()=>{
   url=u;put("url",url);failed="";$("save").textContent="Connect";show("reader");sync();
 };
 addEventListener("resize",()=>{deck.scrollTo({left:cur*deck.clientWidth,behavior:"instant"})});
-addEventListener("hashchange",()=>{fromLink();show("reader");sync()});
+addEventListener("hashchange",()=>{fromLink();show(openView||"reader");openView=null;sync()});
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&$("reader").hidden===false)sync()});
-fromLink(); show("reader"); sync();
+fromLink(); show(openView||"reader"); openView=null; sync();
 </script></body></html>
