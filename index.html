@@ -147,7 +147,7 @@ article a{color:inherit;text-decoration:none}
  <button id="back">Back</button>
 </section>
 <script>
-const VERSION="v014", TOP=7, $=id=>document.getElementById(id), deck=$("deck");
+const VERSION="v015", TOP=7, $=id=>document.getElementById(id), deck=$("deck");
 const get=(k,d)=>{try{return JSON.parse(localStorage.getItem("vr."+k))??d}catch{return d}};
 const put=(k,v)=>{try{localStorage.setItem("vr."+k,JSON.stringify(v))}catch{}};
 let list=get("list",[]), sheetDays=get("days",[]), fed=get("fed",[]), queue=get("queue",[]), url=get("url",""), sheetUrl=get("sheet","");
@@ -292,7 +292,7 @@ function drawTrend(){
   $("tchart").setAttribute("aria-label","Days recited per 7 days over the last 90 days, now "+roll[89]+" of 7");
   // This month and the last one start with their name, 2 dots wide.
   const MON=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"], key=x=>+x.slice(0,4)*12+ +x.slice(5,7)-1, cur=key(back(0)), cells=[];
-  for(let i=0;i<90;i++){const day=back(89-i); if(day.slice(8)==="01"&&key(day)>=cur-1)cells.push(el("em",MON[+day.slice(5,7)-1],"mo"));cells.push(el("i",null,(set.has(day)?"on ":"")+(i===89?"now":"")))}
+  for(let i=0;i<90;i++){const day=back(89-i); if(day.slice(8)==="01")cells.push(el("em",MON[+day.slice(5,7)-1],"mo"));cells.push(el("i",null,(set.has(day)?"on ":"")+(i===89?"now":"")))}
   $("tgrid").replaceChildren(...cells);
 }
 $("ring").onclick=()=>show("trend");
