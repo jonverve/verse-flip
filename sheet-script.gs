@@ -29,8 +29,9 @@ function verseRows() {
   return sheet().getRange('A2:D101').getValues().filter(function (r) { return String(r[0]).trim() !== ''; });
 }
 function iso(v) {
-  if (v instanceof Date) return Utilities.formatDate(v, SpreadsheetApp.getActiveSpreadsheet().getSpreadsheetTimeZone(), 'yyyy-MM-dd');
-  return /^\d{4}-\d{2}-\d{2}$/.test(String(v)) ? String(v) : '';
+  if (Object.prototype.toString.call(v) === '[object Date]') return Utilities.formatDate(v, SpreadsheetApp.getActiveSpreadsheet().getSpreadsheetTimeZone(), 'yyyy-MM-dd');
+  var m = String(v).trim().match(/^(\d{4})-(\d{2})-(\d{2})/);
+  return m ? m[1] + '-' + m[2] + '-' + m[3] : '';
 }
 function read() {
   var s = sheet(), set = s.getRange('I2:I3').getValues();
