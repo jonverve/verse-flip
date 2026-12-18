@@ -28,7 +28,15 @@ header{display:flex;gap:12px;align-items:center;padding:14px 20px 6px}
 header div{flex:1;min-width:0}
 h1{font-size:22px;line-height:1.25}
 #tag{border:0;min-height:36px;color:var(--r);font-size:15px;text-align:left}
-svg.ring{width:64px;height:64px;flex:none}
+svg.ring{width:64px;height:64px;flex:none;cursor:pointer}
+#tbody{flex:1;overflow-y:auto;padding:8px 20px;display:flex;flex-direction:column;gap:14px;overscroll-behavior:contain}
+#tstats{display:flex;gap:22px}
+#tstats b{display:block;font-size:34px;line-height:1.1}
+#tstats span{color:var(--m);font-size:15px}
+#tchart{width:100%;height:auto;flex:none}
+#tgrid{grid-template-columns:repeat(18,1fr)}
+.cap{color:var(--m);font-size:13px}
+#tclose{flex:none;width:48px}
 #deck{flex:1;min-height:90px;display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}
 article{flex:0 0 100%;min-width:0;scroll-snap-align:start;scroll-snap-stop:always;overflow-y:auto;padding:8px 20px;font-size:22px;line-height:1.5}
 article a{color:inherit;text-decoration:none}
@@ -78,7 +86,7 @@ article a{color:inherit;text-decoration:none}
 </style></head><body>
 <section class="view" id="reader">
  <header><div><h1 id="ref"></h1><button id="tag"></button></div>
-  <svg class="ring" id="ring" viewBox="0 0 64 64" role="img"></svg></header>
+  <svg class="ring" id="ring" viewBox="0 0 64 64" role="button" tabindex="0"></svg></header>
  <main id="deck"></main>
  <div class="row"><span class="dots" id="week"></span><span id="info"></span></div>
  <div class="row">
@@ -94,6 +102,16 @@ article a{color:inherit;text-decoration:none}
  <header><div><h1 id="otitle">Reorder</h1></div><span id="then"></span></header>
  <div id="list"></div>
  <div class="row"><button id="up" aria-label="Move up">&#8963;</button><button id="down" aria-label="Move down">&#8964;</button><button id="top" aria-label="Move to top">Top</button><button id="ok" class="wide main">Done</button></div>
+</section>
+<section class="view" id="trend" hidden>
+ <header><div><h1>90 days</h1></div><button id="tclose" aria-label="Back to the verse">&#10005;</button></header>
+ <div id="tbody">
+  <div id="tstats"></div>
+  <svg id="tchart" viewBox="0 0 300 130" role="img"></svg>
+  <p class="cap">Days recited in each 7 days, over the last 90 days</p>
+  <div class="dots" id="tgrid"></div>
+ </div>
+ <div class="row"><button id="tdone" class="wide main">Done</button></div>
 </section>
 <section class="view" id="verses" hidden>
  <header><div><h1>Verses</h1></div><span id="vcount"></span></header>
@@ -128,7 +146,7 @@ article a{color:inherit;text-decoration:none}
  <button id="back">Back</button>
 </section>
 <script>
-const VERSION="v012", TOP=7, $=id=>document.getElementById(id), deck=$("deck");
+const VERSION="v013", TOP=7, $=id=>document.getElementById(id), deck=$("deck");
 const get=(k,d)=>{try{return JSON.parse(localStorage.getItem("vr."+k))??d}catch{return d}};
 const put=(k,v)=>{try{localStorage.setItem("vr."+k,JSON.stringify(v))}catch{}};
 let list=get("list",[]), sheetDays=get("days",[]), fed=get("fed",[]), queue=get("queue",[]), url=get("url",""), sheetUrl=get("sheet","");
@@ -199,6 +217,7 @@ function draw(){
   $("status").textContent=!url?"Not connected to the sheet · tap to connect":failed?failed+" · tap for setup":busy?"Saving or loading…":queue.length?queue.length+" not saved yet · tap ↻":loaded?"Up to date with the sheet":"Connected to the sheet";
   if(!$("order").hidden)drawList();
   if(!$("verses").hidden)drawVerses();
+  if(!$("trend").hidden)drawTrend();
 }
 const short=r=>r.replace("Philippians","Phil").replace("Ephesians","Eph").replace("Corinthians","Cor").replace("Timothy","Tim").replace("Galatians","Gal").replace("Hebrews","Heb").replace(", 20, 26","+");
 function drawList(){
@@ -209,7 +228,7 @@ function drawList(){
   $("list").replaceChildren(...rows);
   $("up").disabled=sel===0; $("top").disabled=sel===0; $("down").disabled=sel>=all.length-1;
 }
-function show(id){$("open").hidden=!isSheet(sheetUrl);if(isSheet(sheetUrl))$("open").href=sheetUrl;for(const s of ["reader","order","setup","verses","vform"])$(s).hidden=s!==id;if(id==="reader"){drawDeck()}draw()}
+function show(id){$("open").hidden=!isSheet(sheetUrl);if(isSheet(sheetUrl))$("open").href=sheetUrl;for(const s of ["reader","order","setup","verses","vform","trend"])$(s).hidden=s!==id;if(id==="reader"){drawDeck()}draw()}
 // The slot and First letters are saved to the sheet too.
 function moved(){put("slot",cur+1);put("hide",hidden);add({op:"set",slot:cur+1,hide:hidden?1:0});sync()}
 function go(n){const len=slots().length;if(!len)return;cur=(n+len)%len;deck.scrollTo({left:cur*deck.clientWidth,behavior:"instant"});draw();moved()}
@@ -255,6 +274,24 @@ $("hide").onclick=()=>{hidden=!hidden;drawDeck();draw();moved()};
 $("recite").onclick=()=>{const day=back(0);add({op:"day",day,on:!daySet().has(day)});draw();sync()};
 $("reload").onclick=()=>url?sync():show("setup");
 $("tag").onclick=()=>{if(slots().length){sel=cur;show("order")}};
+// The last 90 days: the number of days recited in each 7, and every day.
+function drawTrend(){
+  const set=daySet(), d=Array.from({length:96},(_,i)=>set.has(back(95-i))?1:0), days=d.slice(6);
+  const sum=a=>a.reduce((x,y)=>x+y,0), roll=days.map((_,i)=>sum(d.slice(i,i+7)));
+  let best=0,run=0; for(const x of days){run=x?run+1:0;best=Math.max(best,run)}
+  const delta=sum(days.slice(60))-sum(days.slice(30,60));
+  const stat=(b,t)=>{const e=el("div");e.append(el("b",b),el("span",t));return e};
+  $("tstats").replaceChildren(stat(sum(days),"of 90 days"),stat(best,"best streak"),stat((delta>0?"+":"")+delta,"vs prior 30"));
+  const X=i=>4+i*274/89, Y=v=>118-v/7*108;
+  let g=""; for(const v of [0,2,4,6])g+=`<line x1="4" x2="278" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--e)"/><text x="284" y="${Y(v)+4}" font-size="10" fill="var(--m)">${v}</text>`;
+  const pts=roll.map((v,i)=>X(i).toFixed(1)+","+Y(v).toFixed(1));
+  $("tchart").innerHTML=g+`<polygon points="4,${Y(0)} ${pts.join(" ")} ${X(89)},${Y(0)}" fill="var(--t)"/><polyline points="${pts.join(" ")}" fill="none" stroke="var(--r)" stroke-width="2" stroke-linejoin="round"/><circle cx="${X(89)}" cy="${Y(roll[89])}" r="4" fill="var(--r)"/>`;
+  $("tchart").setAttribute("aria-label","Days recited per 7 days over the last 90 days, now "+roll[89]+" of 7");
+  dots($("tgrid"),90,set);
+}
+$("ring").onclick=()=>show("trend");
+$("ring").onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();show("trend")}};
+$("tclose").onclick=$("tdone").onclick=()=>show("reader");
 // Drag a row by its grip to a new place.
 let drag=null;
 function rowAt(y){const bs=[...$("list").querySelectorAll("button")];let t=bs[0];for(const b of bs){if(b.getBoundingClientRect().top<=y)t=b}return t}
