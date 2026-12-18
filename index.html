@@ -44,7 +44,19 @@ article a{color:inherit;text-decoration:none}
 #past{padding:4px 20px 6px}
 #past h2{font-size:15px;margin-bottom:6px}
 #past .dots{grid-template-columns:repeat(14,1fr)}
-#reorder{border:0;min-height:36px;color:var(--r);font-size:15px;margin:0 16px}
+.links{display:flex;justify-content:center;gap:16px}
+.links button{border:0;min-height:36px;color:var(--r);font-size:15px}
+#vlist{flex:1;overflow-y:auto;padding:0 16px;overscroll-behavior:contain}
+#vlist button{display:flex;width:100%;gap:8px;align-items:center;text-align:left;border:0;border-radius:8px;min-height:44px;padding:0 8px;font-size:15px}
+#vlist button span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#vlist button em{font-style:normal;color:var(--m);font-size:13px;flex:none}
+#vcount{color:var(--m);font-size:13px}
+#fields{flex:1;overflow-y:auto;padding:8px 20px;display:flex;flex-direction:column;gap:10px;overscroll-behavior:contain}
+#fields label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--m)}
+#fields input,#fields textarea{width:100%;font-size:16px;color:var(--i);padding:0 12px}
+#fields textarea{font:inherit;font-size:16px;background:none;border:1px solid var(--l);border-radius:12px;padding:10px 12px;resize:none;line-height:1.4}
+#ferr{color:var(--r);font-size:13px;min-height:18px}
+#vdel{border:0;color:var(--r);min-height:44px;margin-bottom:6px}
 #status{border:0;min-height:36px;color:var(--m);font-size:13px;margin:0 16px 4px}
 #list{flex:1;overflow-y:auto;padding:0 16px}
 #list button{display:flex;width:100%;gap:8px;align-items:center;text-align:left;border:0;border-radius:8px;min-height:36px;padding:0 8px;font-size:15px}
@@ -75,13 +87,30 @@ article a{color:inherit;text-decoration:none}
   <button id="recite" class="wide main"></button>
   <button id="reload" aria-label="Load from sheet">&#8635;</button></div>
  <div id="past"><h2 id="pasth"></h2><div class="dots" id="grid"></div></div>
- <button id="reorder">Reorder verses</button>
+ <div class="links"><button id="reorder">Reorder</button><button id="editv">Add or edit verses</button></div>
  <button id="status"></button>
 </section>
 <section class="view" id="order" hidden>
  <header><div><h1 id="otitle">Reorder</h1></div><span id="then"></span></header>
  <div id="list"></div>
  <div class="row"><button id="up" aria-label="Move up">&#8963;</button><button id="down" aria-label="Move down">&#8964;</button><button id="ok" class="wide main">Done</button></div>
+</section>
+<section class="view" id="verses" hidden>
+ <header><div><h1>Verses</h1></div><span id="vcount"></span></header>
+ <div id="vlist"></div>
+ <div class="row"><button id="vadd" class="wide main">Add verse</button><button id="vdone" class="wide">Done</button></div>
+</section>
+<section class="view" id="vform" hidden>
+ <header><div><h1 id="vtitle">Add verse</h1></div></header>
+ <div id="fields">
+  <label>Reference<input id="fref" placeholder="John 3:16" autocomplete="off" autocapitalize="words"></label>
+  <label>Version<input id="fver" list="vers" placeholder="ESV" autocomplete="off" autocapitalize="characters"><datalist id="vers"><option value="ESV"><option value="NIV"><option value="NLT"><option value="KJV"><option value="NASB"></datalist></label>
+  <label>Note<input id="fnote" placeholder="Optional" autocomplete="off"></label>
+  <label>Text<textarea id="ftext" rows="7"></textarea></label>
+  <p id="ferr"></p>
+ </div>
+ <div class="row"><button id="vsave" class="wide main">Save</button><button id="vcancel" class="wide">Cancel</button></div>
+ <button id="vdel">Delete verse</button>
 </section>
 <section class="view" id="setup" hidden>
  <h1>Connect the Google Sheet</h1>
@@ -92,14 +121,14 @@ article a{color:inherit;text-decoration:none}
   <li>Copy the web app URL and paste it below, on your iPhone.</li>
  </ol>
  <button id="copy">Copy the script</button>
- <p>Anyone who has that URL can read and change the verse order and recited days, so keep it to yourself.</p>
+ <p>Anyone who has that URL can read and change your verses, their order and the recited days, so keep it to yourself.</p>
  <input id="url" type="url" placeholder="https://script.google.com/macros/s/&hellip;/exec" autocomplete="off" autocapitalize="off">
  <button id="save" class="main">Connect</button>
  <a class="btn" id="open" target="_blank" rel="noopener noreferrer">Open the sheet</a>
  <button id="back">Back</button>
 </section>
 <script>
-const VERSION="v010", TOP=7, $=id=>document.getElementById(id), deck=$("deck");
+const VERSION="v011", TOP=7, $=id=>document.getElementById(id), deck=$("deck");
 const get=(k,d)=>{try{return JSON.parse(localStorage.getItem("vr."+k))??d}catch{return d}};
 const put=(k,v)=>{try{localStorage.setItem("vr."+k,JSON.stringify(v))}catch{}};
 let list=get("list",[]), sheetDays=get("days",[]), fed=get("fed",[]), queue=get("queue",[]), url=get("url",""), sheetUrl=get("sheet","");
@@ -169,6 +198,7 @@ function draw(){
   $("hide").setAttribute("aria-label",hidden?"Show words":"First letters only");
   $("status").textContent=!url?"Not connected to the sheet · tap to connect":failed?failed+" · tap for setup":busy?"Saving or loading…":queue.length?queue.length+" not saved yet · tap ↻":loaded?"Up to date with the sheet":"Connected to the sheet";
   if(!$("order").hidden)drawList();
+  if(!$("verses").hidden)drawVerses();
 }
 const short=r=>r.replace("Philippians","Phil").replace("Ephesians","Eph").replace("Corinthians","Cor").replace("Timothy","Tim").replace("Galatians","Gal").replace("Hebrews","Heb").replace(", 20, 26","+");
 function drawList(){
@@ -179,7 +209,7 @@ function drawList(){
   $("list").replaceChildren(...rows);
   $("up").disabled=sel===0; $("down").disabled=sel>=all.length-1;
 }
-function show(id){$("open").hidden=!isSheet(sheetUrl);if(isSheet(sheetUrl))$("open").href=sheetUrl;for(const s of ["reader","order","setup"])$(s).hidden=s!==id;if(id==="reader"){drawDeck()}draw()}
+function show(id){$("open").hidden=!isSheet(sheetUrl);if(isSheet(sheetUrl))$("open").href=sheetUrl;for(const s of ["reader","order","setup","verses","vform"])$(s).hidden=s!==id;if(id==="reader"){drawDeck()}draw()}
 // The slot and First letters are saved to the sheet too.
 function moved(){put("slot",cur+1);put("hide",hidden);add({op:"set",slot:cur+1,hide:hidden?1:0});sync()}
 function go(n){const len=slots().length;if(!len)return;cur=(n+len)%len;deck.scrollTo({left:cur*deck.clientWidth,behavior:"instant"});draw();moved()}
@@ -210,7 +240,8 @@ async function sync(){
 }
 // A newer change replaces an older one for the same thing that is not on its way yet.
 function add(q){
-  queue=queue.filter((x,i)=>(busy&&i===0)||x.op!==q.op||(q.op==="day"&&x.day!==q.day));
+  const same=x=>x.op===q.op&&(q.op==="order"||q.op==="set"||(q.op==="day"&&x.day===q.day));
+  queue=queue.filter((x,i)=>(busy&&i===0)||!same(x));
   queue.push(q);put("queue",queue);
 }
 function move(step){
@@ -247,6 +278,42 @@ function endDrag(e){
 }
 $("list").addEventListener("pointerup",endDrag); $("list").addEventListener("pointercancel",endDrag);
 $("reorder").onclick=()=>{if(slots().length){sel=cur;show("order")}};
+// Add, edit and delete verses. Each one is sent to the sheet as its own change.
+let editing=null, armed=0;
+const MAXV=100;
+function drawVerses(){
+  const all=ordered(); $("vcount").textContent=all.length+" verses"; $("vadd").disabled=all.length>=MAXV;
+  $("vlist").replaceChildren(...all.map(v=>{const b=el("button");b.append(el("span",v.ref),el("em",v.ver+(v.note?" \u00b7 "+v.note:"")));b.onclick=()=>openForm(v);return b}));
+}
+function openForm(v){
+  editing=v?v.ref:null; armed=0; $("vtitle").textContent=v?"Edit verse":"Add verse";
+  $("fref").value=v?v.ref:""; $("fver").value=v?v.ver:"ESV"; $("fnote").value=v?v.note:""; $("ftext").value=v?v.text:"";
+  $("ferr").textContent=""; $("vdel").hidden=!v; $("vdel").textContent="Delete verse"; show("vform");
+}
+function applyLocal(q){
+  if(q.op==="add")list=[...list,norm(q.verse)];
+  else if(q.op==="edit")list=list.map(v=>v.ref===q.ref?norm(q.verse):v);
+  else list=list.filter(v=>v.ref!==q.ref);
+  put("list",list);
+}
+function commit(q){applyLocal(q);add(q);show("verses");sync()}
+$("editv").onclick=()=>show("verses");
+$("vadd").onclick=()=>openForm(null);
+$("vdone").onclick=()=>{show("reader");sync()};
+$("vcancel").onclick=()=>show("verses");
+$("vsave").onclick=()=>{
+  const v=[$("fref").value.trim(),$("fver").value.trim(),$("fnote").value.trim(),$("ftext").value.trim()], err=m=>{$("ferr").textContent=m};
+  if(!url)return err("Connect to the sheet first: tap the status line on the front page.");
+  if(!v[0])return err("Add a reference."); if(!v[3])return err("Add the verse text.");
+  if(list.some(x=>x.ref===v[0]&&x.ref!==editing))return err("That reference is already in the list.");
+  if(editing==null&&list.length>=MAXV)return err("The sheet holds "+MAXV+" verses.");
+  commit(editing==null?{op:"add",verse:v}:{op:"edit",ref:editing,verse:v});
+};
+$("vdel").onclick=()=>{
+  if(editing==null)return;
+  if(Date.now()-armed>5000){armed=Date.now();$("vdel").textContent="Tap again to delete";return}
+  armed=0; commit({op:"delete",ref:editing});
+};
 $("up").onclick=()=>move(-1); $("down").onclick=()=>move(1);
 $("ok").onclick=()=>{show("reader");sync()};
 $("status").onclick=()=>{$("url").value=url;show("setup")};
