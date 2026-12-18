@@ -44,11 +44,20 @@ article a{color:inherit;text-decoration:none}
 #past{padding:4px 20px 6px}
 #past h2{font-size:15px;margin-bottom:6px}
 #past .dots{grid-template-columns:repeat(14,1fr)}
+#reorder{border:0;min-height:36px;color:var(--r);font-size:15px;margin:0 16px}
 #status{border:0;min-height:36px;color:var(--m);font-size:13px;margin:0 16px 4px}
 #list{flex:1;overflow-y:auto;padding:0 16px}
-#list button{display:flex;width:100%;gap:10px;align-items:center;text-align:left;border:0;min-height:40px;padding:0 10px}
+#list button{display:flex;width:100%;gap:8px;align-items:center;text-align:left;border:0;border-radius:8px;min-height:36px;padding:0 8px;font-size:15px}
+#then{color:var(--m);font-size:13px;align-self:center}
+#order .row #up,#order .row #down{flex:none;width:72px;min-height:40px;border-radius:10px}
+#order .row #ok{min-height:40px;border-radius:10px}
 #list button b{width:22px;color:var(--m);font-weight:400;font-size:13px}
 #list button.sel{background:var(--t);font-weight:700}
+#list button.sel .grip{color:var(--r)}
+#list button.below{opacity:.6}
+#list button.over{box-shadow:0 -3px 0 var(--r)}
+#list button.lift{opacity:.55}
+#list .grip{margin-left:auto;width:44px;align-self:stretch;display:flex;align-items:center;justify-content:center;color:var(--m);font-size:22px;touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab}
 #list p{color:var(--m);font-size:13px;padding:10px;border-top:1px solid var(--l)}
 #setup{overflow-y:auto;padding:20px;gap:12px}
 #setup ol{padding-left:20px;display:flex;flex-direction:column;gap:8px}
@@ -66,12 +75,13 @@ article a{color:inherit;text-decoration:none}
   <button id="recite" class="wide main"></button>
   <button id="reload" aria-label="Load from sheet">&#8635;</button></div>
  <div id="past"><h2 id="pasth"></h2><div class="dots" id="grid"></div></div>
+ <button id="reorder">Reorder verses</button>
  <button id="status"></button>
 </section>
 <section class="view" id="order" hidden>
- <header><div><h1>Reorder</h1></div></header>
+ <header><div><h1 id="otitle">Reorder</h1></div><span id="then"></span></header>
  <div id="list"></div>
- <div class="row"><button id="up" class="wide" aria-label="Move up">&#8963;</button><button id="down" class="wide" aria-label="Move down">&#8964;</button><button id="ok" class="wide main">Done</button></div>
+ <div class="row"><button id="up" aria-label="Move up">&#8963;</button><button id="down" aria-label="Move down">&#8964;</button><button id="ok" class="wide main">Done</button></div>
 </section>
 <section class="view" id="setup" hidden>
  <h1>Connect the Google Sheet</h1>
@@ -89,7 +99,7 @@ article a{color:inherit;text-decoration:none}
  <button id="back">Back</button>
 </section>
 <script>
-const VERSION="v009", TOP=7, $=id=>document.getElementById(id), deck=$("deck");
+const VERSION="v010", TOP=7, $=id=>document.getElementById(id), deck=$("deck");
 const get=(k,d)=>{try{return JSON.parse(localStorage.getItem("vr."+k))??d}catch{return d}};
 const put=(k,v)=>{try{localStorage.setItem("vr."+k,JSON.stringify(v))}catch{}};
 let list=get("list",[]), sheetDays=get("days",[]), fed=get("fed",[]), queue=get("queue",[]), url=get("url",""), sheetUrl=get("sheet","");
@@ -160,9 +170,11 @@ function draw(){
   $("status").textContent=!url?"Not connected to the sheet · tap to connect":failed?failed+" · tap for setup":busy?"Saving or loading…":queue.length?queue.length+" not saved yet · tap ↻":loaded?"Up to date with the sheet":"Connected to the sheet";
   if(!$("order").hidden)drawList();
 }
+const short=r=>r.replace("Philippians","Phil").replace("Ephesians","Eph").replace("Corinthians","Cor").replace("Timothy","Tim").replace("Galatians","Gal").replace("Hebrews","Heb").replace(", 20, 26","+");
 function drawList(){
   const all=ordered();
-  const rows=all.map((v,n)=>{const b=el("button",null,n===sel?"sel":"");b.append(el("b",n+1),el("span",v.ref));b.onclick=()=>{sel=n;drawList()};return b});
+  $("otitle").textContent="Reorder \u00b7 "+VERSION; $("then").textContent=all.length>TOP?"then "+short(all[TOP].ref):"";
+  const rows=all.map((v,n)=>{const b=el("button",null,n===sel?"sel":"");b.dataset.n=n;b.append(el("b",n+1),el("span",short(v.ref)),n===sel?el("i","\u21C5","grip"):el("i"));if(n>=TOP)b.classList.add("below");b.onclick=()=>{sel=n;drawList()};return b});
   if(rows.length>TOP)rows.splice(TOP,0,el("p","Stored below the fold"));
   $("list").replaceChildren(...rows);
   $("up").disabled=sel===0; $("down").disabled=sel>=all.length-1;
@@ -212,6 +224,29 @@ $("hide").onclick=()=>{hidden=!hidden;drawDeck();draw();moved()};
 $("recite").onclick=()=>{const day=back(0);add({op:"day",day,on:!daySet().has(day)});draw();sync()};
 $("reload").onclick=()=>url?sync():show("setup");
 $("tag").onclick=()=>{if(slots().length){sel=cur;show("order")}};
+// Drag a row by its grip to a new place.
+let drag=null;
+function rowAt(y){const bs=[...$("list").querySelectorAll("button")];let t=bs[0];for(const b of bs){if(b.getBoundingClientRect().top<=y)t=b}return t}
+$("list").addEventListener("pointerdown",e=>{
+  const g=e.target.closest(".grip"); if(!g)return;
+  e.preventDefault(); const row=g.parentElement;
+  drag={from:+row.dataset.n,to:+row.dataset.n,row,y:e.clientY};
+  $("list").setPointerCapture(e.pointerId); row.classList.add("lift");
+});
+$("list").addEventListener("pointermove",e=>{
+  if(!drag)return; const L=$("list"), r=L.getBoundingClientRect();
+  if(e.clientY<r.top+30)L.scrollTop-=12; else if(e.clientY>r.bottom-30)L.scrollTop+=12;
+  const t=rowAt(e.clientY); drag.to=+t.dataset.n;
+  L.querySelectorAll(".over").forEach(x=>x.classList.remove("over")); if(drag.to!==drag.from)t.classList.add("over");
+});
+function endDrag(e){
+  if(!drag)return; const d=drag; drag=null;
+  const all=ordered().map(v=>v.ref);
+  if(d.to!==d.from){all.splice(d.to,0,all.splice(d.from,1)[0]);sel=d.to;add({op:"order",refs:all})}
+  drawList();
+}
+$("list").addEventListener("pointerup",endDrag); $("list").addEventListener("pointercancel",endDrag);
+$("reorder").onclick=()=>{if(slots().length){sel=cur;show("order")}};
 $("up").onclick=()=>move(-1); $("down").onclick=()=>move(1);
 $("ok").onclick=()=>{show("reader");sync()};
 $("status").onclick=()=>{$("url").value=url;show("setup")};
