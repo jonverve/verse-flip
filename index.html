@@ -84,24 +84,37 @@ article a{color:inherit;text-decoration:none}
 #setup ol{padding-left:20px;display:flex;flex-direction:column;gap:8px}
 #setup input{width:100%;padding:0 12px;font-size:16px}
 #setup button,#setup a.btn{flex:none}
+#sbody{flex:1;overflow-y:auto;padding:12px 20px;display:flex;flex-direction:column;gap:22px}
+.set{display:flex;gap:12px;align-items:center}
+.set>div:first-child{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+.step{display:flex;align-items:center;gap:6px}
+.step button{width:48px;flex:none;font-size:22px}
+.step output{width:76px;text-align:center;font-weight:700}
+#list button b+span em{font-style:normal;color:var(--r)}
+#mem.on{background:var(--t);border-color:var(--r)}
+#order .row #mem,#order .row #ret{min-height:40px;border-radius:10px}
+#vlist h2{font-size:13px;color:var(--m);font-weight:400;padding:12px 8px 4px}
+#vflags{display:flex;gap:8px;padding:0 20px}
+#vflags button{flex:1;min-height:44px}
 </style></head><body>
 <section class="view" id="reader">
  <header><div><h1 id="ref"></h1><button id="tag"></button></div>
   <svg class="ring" id="ring" viewBox="0 0 64 64" role="button" tabindex="0"></svg></header>
  <main id="deck"></main>
- <div class="row"><span class="dots" id="week"></span><span id="info"></span></div>
+ <div class="row"><span class="dots" id="week"></span><span id="info"></span><button id="undo" aria-label="Undo the last recite" style="min-height:36px;flex:none;padding:0 12px;font-size:15px">Undo</button></div>
  <div class="row">
   <button id="prev" aria-label="Previous verse">&#8249;</button><button id="next" aria-label="Next verse">&#8250;</button>
   <button id="hide" aria-label="First letters only">Aa</button>
   <button id="recite" class="wide main"></button>
   <button id="reload" aria-label="Load from sheet">&#8635;</button></div>
  <div id="past"><h2 id="pasth"></h2><div class="dots" id="grid"></div></div>
- <div class="links"><button id="reorder">Reorder</button><button id="editv">Add or edit verses</button></div>
+ <div class="links"><button id="reorder">Reorder</button><button id="editv">Add or edit verses</button><button id="settingsb">Settings</button></div>
  <button id="status"></button>
 </section>
 <section class="view" id="order" hidden>
  <header><div><h1 id="otitle">Reorder</h1></div><span id="then"></span></header>
  <div id="list"></div>
+ <div class="row"><button id="mem" class="wide">Memorized</button><button id="ret" class="wide">Retire</button></div>
  <div class="row"><button id="up" aria-label="Move up">&#8963;</button><button id="down" aria-label="Move down">&#8964;</button><button id="top" aria-label="Move to top">Top</button><button id="ok" class="wide main">Done</button></div>
 </section>
 <section class="view" id="trend" hidden>
@@ -113,6 +126,16 @@ article a{color:inherit;text-decoration:none}
   <div class="dots" id="tgrid"></div>
  </div>
  <div class="row"><button id="tdone" class="wide main">Done</button></div>
+</section>
+<section class="view" id="settings" hidden>
+ <header><div><h1>Settings</h1></div></header>
+ <div id="sbody">
+  <div class="set"><div><b>Day starts at</b><span class="cap">Recites before this hour count for the day before.</span></div>
+   <div class="step"><button id="hminus" aria-label="Earlier">&minus;</button><output id="hval"></output><button id="hplus" aria-label="Later">+</button></div></div>
+  <div class="set"><div><b>Recites per day</b><span class="cap">The ring fills at this many: that many verses once each, or one verse that many times.</span></div>
+   <div class="step"><button id="gminus" aria-label="Fewer">&minus;</button><output id="gval"></output><button id="gplus" aria-label="More">+</button></div></div>
+ </div>
+ <div class="row"><button id="sdone" class="wide main">Done</button></div>
 </section>
 <section class="view" id="verses" hidden>
  <header><div><h1>Verses</h1></div><span id="vcount"></span></header>
@@ -128,6 +151,7 @@ article a{color:inherit;text-decoration:none}
   <label>Text<textarea id="ftext" rows="7"></textarea></label>
   <p id="ferr"></p>
  </div>
+ <div id="vflags"><button id="vmem">Memorized</button><button id="vret">Retire</button></div>
  <div class="row"><button id="vsave" class="wide main">Save</button><button id="vcancel" class="wide">Cancel</button></div>
  <button id="vdel">Delete verse</button>
 </section>
@@ -147,13 +171,15 @@ article a{color:inherit;text-decoration:none}
  <button id="back">Back</button>
 </section>
 <script>
-const VERSION="v015", TOP=7, $=id=>document.getElementById(id), deck=$("deck");
+const VERSION="v016", TOP=7, $=id=>document.getElementById(id), deck=$("deck");
 const get=(k,d)=>{try{return JSON.parse(localStorage.getItem("vr."+k))??d}catch{return d}};
 const put=(k,v)=>{try{localStorage.setItem("vr."+k,JSON.stringify(v))}catch{}};
-let list=get("list",[]), sheetDays=get("days",[]), fed=get("fed",[]), queue=get("queue",[]), url=get("url",""), sheetUrl=get("sheet","");
+let list=get("list",[]), sheetDays=get("days",[]), logs=get("log",[]), hour=get("hour",4), goal=get("goal",4), fed=get("fed",[]), queue=get("queue",[]), url=get("url",""), sheetUrl=get("sheet","");
 const isSheet=u=>/^https:\/\/docs\.google\.com\/spreadsheets\/d\/[\w-]+/.test(u);
 let cur=Math.max(0,get("slot",1)-1), hidden=get("hide",false), sel=0, busy=false, failed="", loaded=false;
-const norm=a=>({ref:String(a[0]||""),ver:String(a[1]||""),note:String(a[2]||""),text:String(a[3]||"")});
+const norm=a=>({ref:String(a[0]||""),ver:String(a[1]||""),note:String(a[2]||""),text:String(a[3]||""),fl:String(a[4]||"").replace(/[^MR]/g,"")});
+const isR=v=>!!v&&/R/.test(v.fl), isM=v=>!!v&&/M/.test(v.fl), flags=(m,r)=>(m?"M":"")+(r?"R":"");
+const setOp=()=>({op:"set",slot:cur+1,hide:hidden?1:0,hour,goal});
 
 // The widget sends what it has cached in the fragment, which never reaches a server.
 let openView=null;
@@ -162,19 +188,27 @@ function fromLink(){
   let d=null; try{d=JSON.parse(q.get("d"))}catch{}
   if(!d||!Array.isArray(d.v))return;
   openView=d.view==="trend"?"trend":null;
+  if(d.hour!=null&&d.hour>=0&&d.hour<=23)hour=Math.round(+d.hour); if(d.goal>=1&&d.goal<=20)goal=Math.round(+d.goal); put("hour",hour);put("goal",goal);
   const old=new Map(list.map(v=>[v.ref,v.text]));
   list=d.v.map(norm).map(v=>({...v,text:v.text||old.get(v.ref)||""}));
   sheetDays=d.days||[]; fed=d.fed||[]; hidden=!!d.hide; cur=Math.min(TOP-1,Math.max(0,(+d.slot||1)-1));
+  if(Array.isArray(d.log)){logs=d.log.map(e=>[back(+e[0]),(list[+e[1]]||{}).ref,Math.round(+e[2])]).filter(e=>e[1]&&e[2]>0);put("log",logs)}
   put("list",list);put("days",sheetDays);put("fed",fed);put("slot",cur+1);put("hide",hidden);
-  add({op:"set",slot:cur+1,hide:hidden?1:0});
+  add(setOp());
   try{history.replaceState(null,"",location.pathname)}catch{}
 }
 const iso=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
-const back=n=>{const d=new Date();d.setHours(12,0,0,0);d.setDate(d.getDate()-n);return iso(d)};
+// A day starts at the hour in Settings (4 a.m. at first), so a late recite counts for the day before.
+const back=n=>{const d=new Date(Date.now()-hour*36e5);d.setHours(12,0,0,0);d.setDate(d.getDate()-n);return iso(d)};
+// What was recited, by day and verse: the sheet's log with what is waiting to be saved on top.
+function counts(){const m=new Map();for(const e of logs)m.set(e[0]+"|"+e[1],e[2]);for(const q of queue)if(q.op==="recite")m.set(q.day+"|"+q.ref,q.n);return m}
+const cnt=(ref,day)=>counts().get(day+"|"+ref)||0;
+function totals(){const t=new Map();for(const [k,n] of counts()){const d=k.slice(0,10);t.set(d,(t.get(d)||0)+n)}return t}
 // What is waiting to be saved counts already.
 function daySet(){
   const s=new Set([...sheetDays,...fed]);
   for(const q of queue)if(q.op==="day")q.on?s.add(q.day):s.delete(q.day);
+  for(const [d,n] of totals())if(n>0)s.add(d);
   return s;
 }
 function ordered(){
@@ -183,7 +217,9 @@ function ordered(){
   const by=new Map(list.map(v=>[v.ref,v])), got=q.refs.map(r=>by.get(r)).filter(Boolean);
   return [...got,...list.filter(v=>!q.refs.includes(v.ref))];
 }
-const slots=()=>ordered().slice(0,TOP);
+const active=()=>ordered().filter(v=>!isR(v)), retired=()=>ordered().filter(isR);
+const slots=()=>active().slice(0,TOP), orderOf=a=>[...a.map(v=>v.ref),...retired().map(v=>v.ref)];
+const curVerse=()=>{const vs=slots();return vs[Math.min(cur,vs.length-1)]||null};
 function el(t,x,c){const e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;return e}
 const words=t=>hidden?String(t).replace(/([A-Za-z])[A-Za-z\u2019']*/g,"$1"):t;
 
@@ -195,51 +231,54 @@ function drawDeck(){
     a.append(link);return a}));
   deck.scrollLeft=cur*deck.clientWidth;
 }
-function ring(done,week,streak){
+function ring(n,goal,week,streak){
   const arc=(r,share)=>`<circle cx="32" cy="32" r="${r}" fill="none" stroke="var(--t)" stroke-width="7"/>`+
     (share>0?`<circle cx="32" cy="32" r="${r}" fill="none" stroke="var(--r)" stroke-width="7" stroke-linecap="round" pathLength="100" stroke-dasharray="${share*100} 100" transform="rotate(-90 32 32)"/>`:"");
-  $("ring").innerHTML=arc(28.5,done?1:0)+arc(19.5,week/7)+`<text x="32" y="38" text-anchor="middle" font-size="17" font-weight="700" fill="var(--i)">${+streak}</text>`;
-  $("ring").setAttribute("aria-label",(done?"Recited today, ":"Not recited today, ")+streak+" day streak");
+  $("ring").innerHTML=arc(28.5,Math.min(1,n/goal))+arc(19.5,week/7)+`<text x="32" y="37" text-anchor="middle" font-size="15" font-weight="700" fill="var(--i)">${n}/${goal}</text>`;
+  $("ring").setAttribute("aria-label",n+" of "+goal+" recites today, "+streak+" day streak");
 }
 function dots(box,n,set){
   box.replaceChildren(...Array.from({length:n},(_,i)=>el("i",null,(set.has(back(n-1-i))?"on ":"")+(i===n-1?"now":""))));
 }
 function draw(){
-  const vs=slots(), v=vs[Math.min(cur,vs.length-1)]||null, set=daySet(), done=set.has(back(0));
+  const vs=slots(), v=curVerse(), set=daySet(), tot=totals(), n=tot.get(back(0))||0, vc=v?cnt(v.ref,back(0)):0, done=set.has(back(0));
+  const vset=new Set(Array.from({length:7},(_,i)=>back(i)).filter(d=>v&&cnt(v.ref,d)>0));
   let streak=0; for(let n=done?0:1;set.has(back(n));n++)streak++;
   let week=0; for(let n=0;n<7;n++)if(set.has(back(n)))week++;
-  $("ref").textContent=v?v.ref:"No verses yet";
+  $("ref").textContent=v?v.ref+(isM(v)?" \u2713":""):"No verses yet";
   $("tag").textContent=v?(cur+1)+" of "+vs.length+" · "+v.ver+(v.note?" · "+v.note:"")+" · "+VERSION+" · reorder":VERSION;
-  ring(done,week,streak); dots($("week"),7,set); dots($("grid"),56,set);
-  $("info").textContent=week+" of 7 days · "+set.size+" total";
+  ring(n,goal,week,streak); dots($("week"),7,vset); dots($("grid"),56,set);
+  $("info").textContent=n+"/"+goal+" today · "+week+" of 7 days";
   $("pasth").textContent="Last 56 days · "+streak+"-day streak";
-  $("recite").textContent=done?"Undo":"\u2713 Recited";
-  $("recite").className="wide "+(done?"done":"main");
+  $("recite").textContent="\u2713 Recited"+(vc?" \u00b7 "+vc:"");
+  $("recite").className="wide main"; $("undo").disabled=!vc;
   $("hide").textContent=hidden?"abc":"Aa";
   $("hide").setAttribute("aria-label",hidden?"Show words":"First letters only");
   $("status").textContent=!url?"Not connected to the sheet · tap to connect":failed?failed+" · tap for setup":busy?"Saving or loading…":queue.length?queue.length+" not saved yet · tap ↻":loaded?"Up to date with the sheet":"Connected to the sheet";
   if(!$("order").hidden)drawList();
   if(!$("verses").hidden)drawVerses();
   if(!$("trend").hidden)drawTrend();
+  if(!$("settings").hidden)drawSettings();
 }
 const short=r=>r.replace("Philippians","Phil").replace("Ephesians","Eph").replace("Corinthians","Cor").replace("Timothy","Tim").replace("Galatians","Gal").replace("Hebrews","Heb").replace(", 20, 26","+");
 function drawList(){
-  const all=ordered();
+  const all=active(); sel=Math.min(sel,Math.max(0,all.length-1));
   $("otitle").textContent="Reorder \u00b7 "+VERSION; $("then").textContent=all.length>TOP?"then "+short(all[TOP].ref):"";
-  const rows=all.map((v,n)=>{const b=el("button",null,n===sel?"sel":"");b.dataset.n=n;b.append(el("b",n+1),el("span",short(v.ref)),n===sel?el("i","\u21C5","grip"):el("i"));if(n>=TOP)b.classList.add("below");b.onclick=()=>{sel=n;drawList()};return b});
+  const rows=all.map((v,n)=>{const b=el("button",null,n===sel?"sel":"");b.dataset.n=n;b.append(el("b",n+1),el("span",short(v.ref)+(isM(v)?" \u2713":"")),n===sel?el("i","\u21C5","grip"):el("i"));if(n>=TOP)b.classList.add("below");b.onclick=()=>{sel=n;drawList()};return b});
   if(rows.length>TOP)rows.splice(TOP,0,el("p","Stored below the fold"));
   $("list").replaceChildren(...rows);
   $("up").disabled=sel===0; $("top").disabled=sel===0; $("down").disabled=sel>=all.length-1;
+  $("mem").textContent=isM(all[sel])?"\u2713 Memorized":"Memorized"; $("mem").classList.toggle("on",isM(all[sel])); $("mem").disabled=$("ret").disabled=!all.length;
 }
-function show(id){$("open").hidden=!isSheet(sheetUrl);if(isSheet(sheetUrl))$("open").href=sheetUrl;for(const s of ["reader","order","setup","verses","vform","trend"])$(s).hidden=s!==id;if(id==="reader"){drawDeck()}draw()}
+function show(id){$("open").hidden=!isSheet(sheetUrl);if(isSheet(sheetUrl))$("open").href=sheetUrl;for(const s of ["reader","order","setup","verses","vform","trend","settings"])$(s).hidden=s!==id;if(id==="reader"){drawDeck()}draw()}
 // The slot and First letters are saved to the sheet too.
-function moved(){put("slot",cur+1);put("hide",hidden);add({op:"set",slot:cur+1,hide:hidden?1:0});sync()}
+function moved(){put("slot",cur+1);put("hide",hidden);add(setOp());sync()}
 function go(n){const len=slots().length;if(!len)return;cur=(n+len)%len;deck.scrollTo({left:cur*deck.clientWidth,behavior:"instant"});draw();moved()}
 
 function take(d){
   if(!d||d.error||!Array.isArray(d.verses)||!Array.isArray(d.days))throw new Error(d&&d.error||"The sheet did not answer");
-  list=d.verses.map(norm);sheetDays=d.days;put("list",list);put("days",sheetDays);
-  if(!queue.some(x=>x.op==="set")){hidden=d.hide===1;cur=Math.min(TOP-1,Math.max(0,(+d.slot||1)-1));put("slot",cur+1);put("hide",hidden)}
+  list=d.verses.map(norm);sheetDays=d.legacy||d.days;logs=d.log||[];put("list",list);put("days",sheetDays);put("log",logs);
+  if(!queue.some(x=>x.op==="set")){hidden=d.hide===1;cur=Math.min(TOP-1,Math.max(0,(+d.slot||1)-1));put("slot",cur+1);put("hide",hidden);hour=d.hour>=0&&d.hour<=23?d.hour:4;goal=d.goal>=1?d.goal:4;put("hour",hour);put("goal",goal)}
   if(isSheet(d.url)){sheetUrl=d.url;put("sheet",sheetUrl)}
   loaded=true;
 }
@@ -262,19 +301,20 @@ async function sync(){
 }
 // A newer change replaces an older one for the same thing that is not on its way yet.
 function add(q){
-  const same=x=>x.op===q.op&&(q.op==="order"||q.op==="set"||(q.op==="day"&&x.day===q.day));
+  const same=x=>x.op===q.op&&(q.op==="order"||q.op==="set"||(q.op==="day"&&x.day===q.day)||(q.op==="recite"&&x.day===q.day&&x.ref===q.ref)||(q.op==="flag"&&x.ref===q.ref));
   queue=queue.filter((x,i)=>(busy&&i===0)||!same(x));
   queue.push(q);put("queue",queue);
 }
 function move(step){
-  const all=ordered().map(v=>v.ref), to=sel+step;
+  const all=active(), to=sel+step;
   if(to<0||to>=all.length)return;
-  [all[sel],all[to]]=[all[to],all[sel]];sel=to;add({op:"order",refs:all});drawList();
+  [all[sel],all[to]]=[all[to],all[sel]];sel=to;add({op:"order",refs:orderOf(all)});drawList();
 }
 deck.addEventListener("scroll",()=>{const n=Math.round(deck.scrollLeft/deck.clientWidth);if(n!==cur&&n>=0&&n<slots().length){cur=n;draw();moved()}},{passive:true});
 $("prev").onclick=()=>go(cur-1); $("next").onclick=()=>go(cur+1);
 $("hide").onclick=()=>{hidden=!hidden;drawDeck();draw();moved()};
-$("recite").onclick=()=>{const day=back(0);add({op:"day",day,on:!daySet().has(day)});draw();sync()};
+$("recite").onclick=()=>{const v=curVerse();if(!v)return;const day=back(0);add({op:"recite",day,ref:v.ref,n:Math.min(99,cnt(v.ref,day)+1)});draw();sync()};
+$("undo").onclick=()=>{const v=curVerse();if(!v)return;const day=back(0),c=cnt(v.ref,day);if(!c)return;add({op:"recite",day,ref:v.ref,n:c-1});draw();sync()};
 $("reload").onclick=()=>url?sync():show("setup");
 $("tag").onclick=()=>{if(slots().length){sel=cur;show("order")}};
 // The last 90 days: the number of days recited in each 7, and every day.
@@ -315,8 +355,8 @@ $("list").addEventListener("pointermove",e=>{
 });
 function endDrag(e){
   if(!drag)return; const d=drag; drag=null;
-  const all=ordered().map(v=>v.ref);
-  if(d.to!==d.from){all.splice(d.to,0,all.splice(d.from,1)[0]);sel=d.to;add({op:"order",refs:all})}
+  const all=active();
+  if(d.to!==d.from){all.splice(d.to,0,all.splice(d.from,1)[0]);sel=d.to;add({op:"order",refs:orderOf(all)})}
   drawList();
 }
 $("list").addEventListener("pointerup",endDrag); $("list").addEventListener("pointercancel",endDrag);
@@ -325,20 +365,39 @@ $("reorder").onclick=()=>{if(slots().length){sel=cur;show("order")}};
 let editing=null, armed=0;
 const MAXV=100;
 function drawVerses(){
-  const all=ordered(); $("vcount").textContent=all.length+" verses"; $("vadd").disabled=all.length>=MAXV;
-  $("vlist").replaceChildren(...all.map(v=>{const b=el("button");b.append(el("span",v.ref),el("em",v.ver+(v.note?" \u00b7 "+v.note:"")));b.onclick=()=>openForm(v);return b}));
+  const all=ordered(), out=all.filter(isR); $("vcount").textContent=all.length+" verses"; $("vadd").disabled=all.length>=MAXV;
+  const row=v=>{const b=el("button");b.append(el("span",v.ref+(isM(v)?" \u2713":"")),el("em",v.ver+(v.note?" \u00b7 "+v.note:"")));b.onclick=()=>openForm(v);return b};
+  $("vlist").replaceChildren(...all.filter(v=>!isR(v)).map(row),...(out.length?[el("h2","Out of rotation"),...out.map(row)]:[]));
 }
 function openForm(v){
   editing=v?v.ref:null; armed=0; $("vtitle").textContent=v?"Edit verse":"Add verse";
   $("fref").value=v?v.ref:""; $("fver").value=v?v.ver:"ESV"; $("fnote").value=v?v.note:""; $("ftext").value=v?v.text:"";
-  $("ferr").textContent=""; $("vdel").hidden=!v; $("vdel").textContent="Delete verse"; show("vform");
+  $("ferr").textContent=""; $("vdel").hidden=!v; $("vflags").hidden=!v; $("vdel").textContent="Delete verse"; flagLabels(); show("vform");
 }
 function applyLocal(q){
   if(q.op==="add")list=[...list,norm(q.verse)];
-  else if(q.op==="edit")list=list.map(v=>v.ref===q.ref?norm(q.verse):v);
+  else if(q.op==="edit")list=list.map(v=>v.ref===q.ref?{...norm(q.verse),fl:v.fl}:v);
   else list=list.filter(v=>v.ref!==q.ref);
   put("list",list);
 }
+// Memorized: stays in the rotation. Retire: takes the verse out of the rotation; Restore puts it back.
+function applyFlag(ref,f){
+  list=list.map(v=>v.ref===ref?{...v,fl:f}:v);
+  if(/R/.test(f)){const i=list.findIndex(v=>v.ref===ref);list.push(list.splice(i,1)[0])}
+  put("list",list);
+}
+function setFlags(ref,f){applyFlag(ref,f);add({op:"flag",ref,flags:f});cur=Math.max(0,Math.min(cur,slots().length-1));sync()}
+function flagLabels(){const v=list.find(x=>x.ref===editing);$("vmem").textContent=isM(v)?"\u2713 Memorized":"Memorized";$("vret").textContent=isR(v)?"Restore to rotation":"Retire from rotation"}
+$("mem").onclick=()=>{const v=active()[sel];if(v){setFlags(v.ref,flags(!isM(v),false));drawList()}};
+$("ret").onclick=()=>{const v=active()[sel];if(v){setFlags(v.ref,flags(isM(v),true));drawList();draw()}};
+$("vmem").onclick=()=>{const v=list.find(x=>x.ref===editing);if(v){setFlags(v.ref,flags(!isM(v),isR(v)));flagLabels()}};
+$("vret").onclick=()=>{const v=list.find(x=>x.ref===editing);if(v){setFlags(v.ref,flags(isM(v),!isR(v)));flagLabels()}};
+// Settings: the hour a day starts and how many recites fill the ring.
+const hh=h=>(h%12||12)+":00 "+(h<12?"AM":"PM");
+function drawSettings(){$("hval").textContent=hh(hour);$("gval").textContent=goal;$("hminus").disabled=hour<=0;$("hplus").disabled=hour>=23;$("gminus").disabled=goal<=1;$("gplus").disabled=goal>=20}
+function tune(k,step){if(k==="h")hour=Math.min(23,Math.max(0,hour+step));else goal=Math.min(20,Math.max(1,goal+step));put("hour",hour);put("goal",goal);add(setOp());draw();sync()}
+$("hminus").onclick=()=>tune("h",-1);$("hplus").onclick=()=>tune("h",1);$("gminus").onclick=()=>tune("g",-1);$("gplus").onclick=()=>tune("g",1);
+$("settingsb").onclick=()=>show("settings");$("sdone").onclick=()=>show("reader");
 function commit(q){applyLocal(q);add(q);show("verses");sync()}
 $("editv").onclick=()=>show("verses");
 $("vadd").onclick=()=>openForm(null);
@@ -358,8 +417,8 @@ $("vdel").onclick=()=>{
   armed=0; commit({op:"delete",ref:editing});
 };
 $("top").onclick=()=>{
-  const all=ordered().map(v=>v.ref); if(sel<=0||sel>=all.length)return;
-  all.unshift(all.splice(sel,1)[0]); sel=0; add({op:"order",refs:all}); drawList(); $("list").scrollTop=0;
+  const all=active(); if(sel<=0||sel>=all.length)return;
+  all.unshift(all.splice(sel,1)[0]); sel=0; add({op:"order",refs:orderOf(all)}); drawList(); $("list").scrollTop=0;
 };
 $("up").onclick=()=>move(-1); $("down").onclick=()=>move(1);
 $("ok").onclick=()=>{show("reader");sync()};
@@ -373,6 +432,6 @@ $("save").onclick=()=>{
 };
 addEventListener("resize",()=>{deck.scrollTo({left:cur*deck.clientWidth,behavior:"instant"})});
 addEventListener("hashchange",()=>{fromLink();show(openView||"reader");openView=null;sync()});
-document.addEventListener("visibilitychange",()=>{if(!document.hidden&&$("reader").hidden===false)sync()});
+document.addEventListener("visibilitychange",()=>{if(!document.hidden){draw();if($("reader").hidden===false)sync()}});
 fromLink(); show(openView||"reader"); openView=null; sync();
 </script></body></html>
