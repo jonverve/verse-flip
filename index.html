@@ -136,6 +136,7 @@ article a{color:inherit;text-decoration:none}
   <div class="set"><div><b>Recites per day</b><span class="cap">The ring fills at this many: that many verses once each, or one verse that many times.</span></div>
    <div class="step"><button id="gminus" aria-label="Fewer">&minus;</button><output id="gval"></output><button id="gplus" aria-label="More">+</button></div></div>
  </div>
+ <a class="btn" id="sheetlink" href="https://docs.google.com/spreadsheets/d/1RZXeJjvlNf43Bek1WR3apE-S0V0YknMyWTqsfmoE6fs/edit" target="_blank" rel="noopener noreferrer" style="margin:0 0 12px">Open the Google Sheet</a>
  <div class="row"><button id="sdone" class="wide main">Done</button></div>
 </section>
 <section class="view" id="verses" hidden>
@@ -173,7 +174,7 @@ article a{color:inherit;text-decoration:none}
  <button id="back">Back</button>
 </section>
 <script>
-const VERSION="v018", SCRIPT_URL="https://script.google.com/macros/s/AKfycby0RREHw-W6ZjCGbANhEBtOUtUONxSrcqpSF6ryNZBgctiNY6Oo9D6O6VNHe2tDwq6-/exec", TOP=7, $=id=>document.getElementById(id), deck=$("deck");
+const VERSION="v019", SCRIPT_URL="https://script.google.com/macros/s/AKfycby0RREHw-W6ZjCGbANhEBtOUtUONxSrcqpSF6ryNZBgctiNY6Oo9D6O6VNHe2tDwq6-/exec", TOP=7, $=id=>document.getElementById(id), deck=$("deck");
 const get=(k,d)=>{try{return JSON.parse(localStorage.getItem("vr."+k))??d}catch{return d}};
 const put=(k,v)=>{try{localStorage.setItem("vr."+k,JSON.stringify(v))}catch{}};
 const arr=k=>{const v=get(k,[]);return Array.isArray(v)?v:[]};
