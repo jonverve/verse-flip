@@ -3,7 +3,7 @@
 // A verse, B version, C note, D text (row order = slot order), E flags (M memorized, R retired),
 // F recited days from before per-verse tracking, I2 slot, I3 first letters, I4 day starts at (hour), I5 recites per day,
 // K day, L verse, M count: what was recited, one row per verse per day.
-var MAX = 100, LOGMAX = 3000;
+var MAX = 100, LOGMAX = 3000, SCRIPT_VERSION = 4; // the page compares this number with its own
 function doGet() { return reply(read()); }
 
 function doPost(e) {
@@ -74,6 +74,7 @@ function read() {
   legacy.concat(log.map(function (r) { return r[0]; })).forEach(function (d) { if (!seen[d]) { seen[d] = 1; days.push(d); } });
   days.sort();
   return {
+    v: SCRIPT_VERSION,
     url: SpreadsheetApp.getActiveSpreadsheet().getUrl(),
     verses: verseRows().map(function (r) { return [String(r[0]), String(r[1]), String(r[2]), String(r[3]), flagsOf(r[4])]; }),
     days: days,

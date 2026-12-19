@@ -97,7 +97,7 @@ article a{color:inherit;text-decoration:none}
 #vflags{display:flex;gap:8px;padding:0 20px}
 #vflags button{flex:1;min-height:44px}
 </style></head><body>
-<div id="dbg" hidden style="position:fixed;left:0;right:0;top:0;z-index:99;background:#fff3f3;color:#7a1f1f;padding:10px 14px;font:14px/1.35 system-ui;border-bottom:1px solid #d9a0a0"><div id="dmsg"></div><button id="dreset" style="margin-top:8px;font:inherit;padding:8px 12px">Reset saved data and reload</button> <button id="dhide" style="margin-top:8px;font:inherit;padding:8px 12px">Hide</button></div>
+<div id="dbg" hidden style="position:fixed;left:0;right:0;top:0;z-index:99;background:#fff3f3;color:#7a1f1f;padding:10px 14px;font:14px/1.35 system-ui;border-bottom:1px solid #d9a0a0"><div id="dmsg"></div><button id="dreset" style="margin-top:8px;font:inherit;padding:8px 12px">Reset saved data and reload</button> <button id="dsteps" hidden style="margin-top:8px;font:inherit;padding:8px 12px">Update steps</button> <button id="dhide" style="margin-top:8px;font:inherit;padding:8px 12px">Hide</button></div>
 <section class="view" id="reader">
  <header><div><h1 id="ref"></h1><button id="tag"></button></div>
   <svg class="ring" id="ring" viewBox="0 0 64 64" role="button" tabindex="0"></svg></header>
@@ -164,6 +164,7 @@ article a{color:inherit;text-decoration:none}
   <li>Replace everything there with the script, and save.</li>
   <li><b>Deploy &rarr; New deployment &rarr; Web app</b>. Execute as <b>Me</b>, access <b>Anyone</b>. Approve it.</li>
   <li>Copy the web app URL and paste it below, on your iPhone.</li>
+  <li><b>To update an old script:</b> paste the new one over it, then <b>Deploy &rarr; Manage deployments &rarr; pencil &rarr; Version: New version &rarr; Deploy</b>. The URL stays the same.</li>
  </ol>
  <button id="copy">Copy the script</button>
  <p>Anyone who has that URL can read and change your verses, their order and the recited days, so keep it to yourself.</p>
@@ -174,15 +175,18 @@ article a{color:inherit;text-decoration:none}
  <button id="back">Back</button>
 </section>
 <script>
-const VERSION="v020", SCRIPT_URL="https://script.google.com/macros/s/AKfycby0RREHw-W6ZjCGbANhEBtOUtUONxSrcqpSF6ryNZBgctiNY6Oo9D6O6VNHe2tDwq6-/exec", TOP=7, $=id=>document.getElementById(id), deck=$("deck");
+const VERSION="v021", NEED_SCRIPT=4, SCRIPT_URL="https://script.google.com/macros/s/AKfycby0RREHw-W6ZjCGbANhEBtOUtUONxSrcqpSF6ryNZBgctiNY6Oo9D6O6VNHe2tDwq6-/exec", TOP=7, $=id=>document.getElementById(id), deck=$("deck");
 const get=(k,d)=>{try{return JSON.parse(localStorage.getItem("vr."+k))??d}catch{return d}};
 const put=(k,v)=>{try{localStorage.setItem("vr."+k,JSON.stringify(v))}catch{}};
 const arr=k=>{const v=get(k,[]);return Array.isArray(v)?v:[]};
 const reset=()=>{try{Object.keys(localStorage).filter(k=>k.startsWith("vr.")).forEach(k=>localStorage.removeItem(k))}catch{}location.replace(location.pathname)};
 function oops(m){try{$("dmsg").textContent=VERSION+" problem: "+m;$("dbg").hidden=false}catch{}}
+// The Google script that serves this page is a separate copy; when it is older than this page, say so plainly.
+const STALE="Your Google script is out of date, so Recited and other saves cannot reach the sheet. Tap Update steps, copy the new script, paste it over the old one in Apps Script, then Deploy, Manage deployments, pencil, New version, Deploy. The web app address stays the same.";
+function stale(){oops(STALE);try{$("dsteps").hidden=false}catch{}}
 addEventListener("error",e=>oops(e.message+(e.lineno?" (line "+e.lineno+")":"")));
 addEventListener("unhandledrejection",e=>oops(String(e.reason&&e.reason.message||e.reason)));
-$("dreset").onclick=reset; $("dhide").onclick=()=>{$("dbg").hidden=true};
+$("dreset").onclick=reset; $("dhide").onclick=()=>{$("dbg").hidden=true;$("dsteps").hidden=true}; $("dsteps").onclick=()=>{$("dbg").hidden=true;$("dsteps").hidden=true;show("setup")};
 let list=arr("list").filter(v=>v&&typeof v==="object").map(v=>({ref:String(v.ref||""),ver:String(v.ver||""),note:String(v.note||""),text:String(v.text||""),fl:String(v.fl||"").replace(/[^MR]/g,"")})), sheetDays=arr("days"), logs=arr("log"), hour=get("hour",4), goal=get("goal",4), fed=arr("fed"), queue=arr("queue"), url=SCRIPT_URL, sheetUrl=get("sheet","");
 const isSheet=u=>/^https:\/\/docs\.google\.com\/spreadsheets\/d\/[\w-]+/.test(u);
 let cur=Math.max(0,get("slot",1)-1), hidden=get("hide",false), sel=0, busy=false, failed="", loaded=false;
@@ -243,7 +247,7 @@ function drawDeck(){
 function ring(n,goal,week,streak){
   const arc=(r,share)=>`<circle cx="32" cy="32" r="${r}" fill="none" stroke="var(--t)" stroke-width="7"/>`+
     (share>0?`<circle cx="32" cy="32" r="${r}" fill="none" stroke="var(--r)" stroke-width="7" stroke-linecap="round" pathLength="100" stroke-dasharray="${share*100} 100" transform="rotate(-90 32 32)"/>`:"");
-  $("ring").innerHTML=arc(28.5,Math.min(1,n/goal))+arc(19.5,week/7)+`<text x="32" y="37" text-anchor="middle" font-size="15" font-weight="700" fill="var(--i)">${n}/${goal}</text>`;
+  $("ring").innerHTML=arc(28.5,Math.min(1,n/goal))+arc(19.5,week/7)+`<text x="32" y="37" text-anchor="middle" font-size="13" font-weight="700" fill="var(--i)">${n}/${goal}</text>`;
   $("ring").setAttribute("aria-label",n+" of "+goal+" recites today, "+streak+" day streak");
 }
 function dots(box,n,set){
@@ -290,6 +294,7 @@ function take(d){
   if(!queue.some(x=>x.op==="set")){hidden=d.hide===1;cur=Math.min(TOP-1,Math.max(0,(+d.slot||1)-1));put("slot",cur+1);put("hide",hidden);hour=d.hour>=0&&d.hour<=23?d.hour:4;goal=d.goal>=1?d.goal:4;put("hour",hour);put("goal",goal)}
   if(isSheet(d.url)){sheetUrl=d.url;put("sheet",sheetUrl)}
   loaded=true;
+  if((+d.v||0)<NEED_SCRIPT)stale();
 }
 async function ask(body){
   const res=await fetch(url,body?{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify(body)}:{cache:"no-store"});
@@ -304,7 +309,7 @@ async function sync(){
       if(queue.length){const q=queue[0];take(await ask(q));queue.shift();put("queue",queue)}
       else take(await ask());
     }while(queue.length);
-  }catch(e){oops("sheet said: "+(e&&e.message||e));failed="Could not reach the sheet"+(e.message&&!/fetch|JSON|load/i.test(e.message)?": "+e.message:"")}
+  }catch(e){if(/Unknown request/.test(String(e&&e.message)))stale();else oops("sheet said: "+(e&&e.message||e));failed="Could not reach the sheet"+(e.message&&!/fetch|JSON|load/i.test(e.message)?": "+e.message:"")}
   busy=false;
   if($("reader").hidden)draw();else{drawDeck();draw()}
 }
