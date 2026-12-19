@@ -175,7 +175,7 @@ article a{color:inherit;text-decoration:none}
  <button id="back">Back</button>
 </section>
 <script>
-const VERSION="v021", NEED_SCRIPT=4, SCRIPT_URL="https://script.google.com/macros/s/AKfycby0RREHw-W6ZjCGbANhEBtOUtUONxSrcqpSF6ryNZBgctiNY6Oo9D6O6VNHe2tDwq6-/exec", TOP=7, $=id=>document.getElementById(id), deck=$("deck");
+const VERSION="v022", NEED_SCRIPT=4, SCRIPT_URL="https://script.google.com/macros/s/AKfycby0RREHw-W6ZjCGbANhEBtOUtUONxSrcqpSF6ryNZBgctiNY6Oo9D6O6VNHe2tDwq6-/exec", TOP=7, $=id=>document.getElementById(id), deck=$("deck");
 const get=(k,d)=>{try{return JSON.parse(localStorage.getItem("vr."+k))??d}catch{return d}};
 const put=(k,v)=>{try{localStorage.setItem("vr."+k,JSON.stringify(v))}catch{}};
 const arr=k=>{const v=get(k,[]);return Array.isArray(v)?v:[]};
@@ -247,7 +247,7 @@ function drawDeck(){
 function ring(n,goal,week,streak){
   const arc=(r,share)=>`<circle cx="32" cy="32" r="${r}" fill="none" stroke="var(--t)" stroke-width="7"/>`+
     (share>0?`<circle cx="32" cy="32" r="${r}" fill="none" stroke="var(--r)" stroke-width="7" stroke-linecap="round" pathLength="100" stroke-dasharray="${share*100} 100" transform="rotate(-90 32 32)"/>`:"");
-  $("ring").innerHTML=arc(28.5,Math.min(1,n/goal))+arc(19.5,week/7)+`<text x="32" y="37" text-anchor="middle" font-size="13" font-weight="700" fill="var(--i)">${n}/${goal}</text>`;
+  $("ring").innerHTML=arc(28.5,week/7)+arc(19.5,Math.min(1,n/goal))+`<text x="32" y="37" text-anchor="middle" font-size="13" font-weight="700" fill="var(--i)">${n}/${goal}</text>`;
   $("ring").setAttribute("aria-label",n+" of "+goal+" recites today, "+streak+" day streak");
 }
 function dots(box,n,set){
