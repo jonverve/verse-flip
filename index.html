@@ -97,6 +97,7 @@ article a{color:inherit;text-decoration:none}
 #vflags{display:flex;gap:8px;padding:0 20px}
 #vflags button{flex:1;min-height:44px}
 </style></head><body>
+<div id="dbg" hidden style="position:fixed;left:0;right:0;top:0;z-index:99;background:#fff3f3;color:#7a1f1f;padding:10px 14px;font:14px/1.35 system-ui;border-bottom:1px solid #d9a0a0"><div id="dmsg"></div><button id="dreset" style="margin-top:8px;font:inherit;padding:8px 12px">Reset saved data and reload</button> <button id="dhide" style="margin-top:8px;font:inherit;padding:8px 12px">Hide</button></div>
 <section class="view" id="reader">
  <header><div><h1 id="ref"></h1><button id="tag"></button></div>
   <svg class="ring" id="ring" viewBox="0 0 64 64" role="button" tabindex="0"></svg></header>
@@ -168,13 +169,20 @@ article a{color:inherit;text-decoration:none}
  <input id="url" type="url" placeholder="https://script.google.com/macros/s/&hellip;/exec" autocomplete="off" autocapitalize="off">
  <button id="save" class="main">Connect</button>
  <a class="btn" id="open" target="_blank" rel="noopener noreferrer">Open the sheet</a>
+ <button id="reset2">Reset saved data and reload</button>
  <button id="back">Back</button>
 </section>
 <script>
-const VERSION="v017", SCRIPT_URL="https://script.google.com/macros/s/AKfycby0RREHw-W6ZjCGbANhEBtOUtUONxSrcqpSF6ryNZBgctiNY6Oo9D6O6VNHe2tDwq6-/exec", TOP=7, $=id=>document.getElementById(id), deck=$("deck");
+const VERSION="v018", SCRIPT_URL="https://script.google.com/macros/s/AKfycby0RREHw-W6ZjCGbANhEBtOUtUONxSrcqpSF6ryNZBgctiNY6Oo9D6O6VNHe2tDwq6-/exec", TOP=7, $=id=>document.getElementById(id), deck=$("deck");
 const get=(k,d)=>{try{return JSON.parse(localStorage.getItem("vr."+k))??d}catch{return d}};
 const put=(k,v)=>{try{localStorage.setItem("vr."+k,JSON.stringify(v))}catch{}};
-let list=get("list",[]), sheetDays=get("days",[]), logs=get("log",[]), hour=get("hour",4), goal=get("goal",4), fed=get("fed",[]), queue=get("queue",[]), url=SCRIPT_URL, sheetUrl=get("sheet","");
+const arr=k=>{const v=get(k,[]);return Array.isArray(v)?v:[]};
+const reset=()=>{try{Object.keys(localStorage).filter(k=>k.startsWith("vr.")).forEach(k=>localStorage.removeItem(k))}catch{}location.replace(location.pathname)};
+function oops(m){try{$("dmsg").textContent=VERSION+" problem: "+m;$("dbg").hidden=false}catch{}}
+addEventListener("error",e=>oops(e.message+(e.lineno?" (line "+e.lineno+")":"")));
+addEventListener("unhandledrejection",e=>oops(String(e.reason&&e.reason.message||e.reason)));
+$("dreset").onclick=reset; $("dhide").onclick=()=>{$("dbg").hidden=true};
+let list=arr("list").filter(v=>v&&typeof v==="object").map(v=>({ref:String(v.ref||""),ver:String(v.ver||""),note:String(v.note||""),text:String(v.text||""),fl:String(v.fl||"").replace(/[^MR]/g,"")})), sheetDays=arr("days"), logs=arr("log"), hour=get("hour",4), goal=get("goal",4), fed=arr("fed"), queue=arr("queue"), url=SCRIPT_URL, sheetUrl=get("sheet","");
 const isSheet=u=>/^https:\/\/docs\.google\.com\/spreadsheets\/d\/[\w-]+/.test(u);
 let cur=Math.max(0,get("slot",1)-1), hidden=get("hide",false), sel=0, busy=false, failed="", loaded=false;
 const norm=a=>({ref:String(a[0]||""),ver:String(a[1]||""),note:String(a[2]||""),text:String(a[3]||""),fl:String(a[4]||"").replace(/[^MR]/g,"")});
@@ -295,7 +303,7 @@ async function sync(){
       if(queue.length){const q=queue[0];take(await ask(q));queue.shift();put("queue",queue)}
       else take(await ask());
     }while(queue.length);
-  }catch(e){failed="Could not reach the sheet"+(e.message&&!/fetch|JSON|load/i.test(e.message)?": "+e.message:"")}
+  }catch(e){oops("sheet said: "+(e&&e.message||e));failed="Could not reach the sheet"+(e.message&&!/fetch|JSON|load/i.test(e.message)?": "+e.message:"")}
   busy=false;
   if($("reader").hidden)draw();else{drawDeck();draw()}
 }
@@ -424,6 +432,7 @@ $("up").onclick=()=>move(-1); $("down").onclick=()=>move(1);
 $("ok").onclick=()=>{show("reader");sync()};
 $("status").onclick=()=>{$("url").value=url;show("setup")};
 $("back").onclick=()=>show("reader");
+$("reset2").onclick=reset;
 $("copy").onclick=async()=>{try{const t=await (await fetch("sheet-script.gs",{cache:"no-store"})).text();await navigator.clipboard.writeText(t);$("copy").textContent="Copied"}catch{$("copy").textContent="Copy failed: open sheet-script.gs in the repo"}};
 $("save").onclick=()=>{
   const u=$("url").value.trim();
