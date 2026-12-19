@@ -171,10 +171,10 @@ article a{color:inherit;text-decoration:none}
  <button id="back">Back</button>
 </section>
 <script>
-const VERSION="v016", TOP=7, $=id=>document.getElementById(id), deck=$("deck");
+const VERSION="v017", SCRIPT_URL="https://script.google.com/macros/s/AKfycby0RREHw-W6ZjCGbANhEBtOUtUONxSrcqpSF6ryNZBgctiNY6Oo9D6O6VNHe2tDwq6-/exec", TOP=7, $=id=>document.getElementById(id), deck=$("deck");
 const get=(k,d)=>{try{return JSON.parse(localStorage.getItem("vr."+k))??d}catch{return d}};
 const put=(k,v)=>{try{localStorage.setItem("vr."+k,JSON.stringify(v))}catch{}};
-let list=get("list",[]), sheetDays=get("days",[]), logs=get("log",[]), hour=get("hour",4), goal=get("goal",4), fed=get("fed",[]), queue=get("queue",[]), url=get("url",""), sheetUrl=get("sheet","");
+let list=get("list",[]), sheetDays=get("days",[]), logs=get("log",[]), hour=get("hour",4), goal=get("goal",4), fed=get("fed",[]), queue=get("queue",[]), url=SCRIPT_URL, sheetUrl=get("sheet","");
 const isSheet=u=>/^https:\/\/docs\.google\.com\/spreadsheets\/d\/[\w-]+/.test(u);
 let cur=Math.max(0,get("slot",1)-1), hidden=get("hide",false), sel=0, busy=false, failed="", loaded=false;
 const norm=a=>({ref:String(a[0]||""),ver:String(a[1]||""),note:String(a[2]||""),text:String(a[3]||""),fl:String(a[4]||"").replace(/[^MR]/g,"")});
@@ -245,7 +245,7 @@ function draw(){
   const vset=new Set(Array.from({length:7},(_,i)=>back(i)).filter(d=>v&&cnt(v.ref,d)>0));
   let streak=0; for(let n=done?0:1;set.has(back(n));n++)streak++;
   let week=0; for(let n=0;n<7;n++)if(set.has(back(n)))week++;
-  $("ref").textContent=v?v.ref+(isM(v)?" \u2713":""):"No verses yet";
+  $("ref").textContent=v?v.ref+(isM(v)?" \u2713":""):(loaded?"No verses yet":failed?"Not loaded":"Loading\u2026");
   $("tag").textContent=v?(cur+1)+" of "+vs.length+" · "+v.ver+(v.note?" · "+v.note:"")+" · "+VERSION+" · reorder":VERSION;
   ring(n,goal,week,streak); dots($("week"),7,vset); dots($("grid"),56,set);
   $("info").textContent=n+"/"+goal+" today · "+week+" of 7 days";
@@ -428,7 +428,7 @@ $("copy").onclick=async()=>{try{const t=await (await fetch("sheet-script.gs",{ca
 $("save").onclick=()=>{
   const u=$("url").value.trim();
   if(!/^https:\/\/script\.google\.com\/(a\/macros\/[\w.-]+|macros)\/s\/[\w-]+\/exec$/.test(u)){$("save").textContent="That is not a web app URL";return}
-  url=u;put("url",url);failed="";$("save").textContent="Connect";show("reader");sync();
+  url=u;failed="";$("save").textContent="Connect";show("reader");sync();
 };
 addEventListener("resize",()=>{deck.scrollTo({left:cur*deck.clientWidth,behavior:"instant"})});
 addEventListener("hashchange",()=>{fromLink();show(openView||"reader");openView=null;sync()});
