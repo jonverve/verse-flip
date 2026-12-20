@@ -29,9 +29,10 @@ header div{flex:1;min-width:0}
 h1{font-size:22px;line-height:1.25}
 #tag{border:0;min-height:36px;color:var(--r);font-size:15px;text-align:left}
 svg.ring{width:64px;height:64px;flex:none;cursor:pointer}
-#rhead{position:relative;overflow:hidden;min-height:84px}
+#reader{position:relative;z-index:0}
+#rhead{position:relative;min-height:84px}
 #rhead>div,#rhead>svg.ring{position:relative;z-index:1}
-#fire{position:absolute;right:0;top:0;width:132px;height:84px;pointer-events:none}
+#fire{position:absolute;right:0;top:0;width:132px;height:84px;pointer-events:none;overflow:visible;z-index:-1}
 #tbody{flex:1;overflow-y:auto;padding:8px 20px;display:flex;flex-direction:column;gap:14px;overscroll-behavior:contain}
 #tstats{display:flex;gap:22px}
 #tstats b{display:block;font-size:34px;line-height:1.1}
@@ -178,7 +179,7 @@ article a{color:inherit;text-decoration:none}
  <button id="back">Back</button>
 </section>
 <script>
-const VERSION="v026", NEED_SCRIPT=4, SCRIPT_URL="https://script.google.com/macros/s/AKfycby0RREHw-W6ZjCGbANhEBtOUtUONxSrcqpSF6ryNZBgctiNY6Oo9D6O6VNHe2tDwq6-/exec", TOP=7, $=id=>document.getElementById(id), deck=$("deck");
+const VERSION="v027", NEED_SCRIPT=4, SCRIPT_URL="https://script.google.com/macros/s/AKfycby0RREHw-W6ZjCGbANhEBtOUtUONxSrcqpSF6ryNZBgctiNY6Oo9D6O6VNHe2tDwq6-/exec", TOP=7, $=id=>document.getElementById(id), deck=$("deck");
 const get=(k,d)=>{try{return JSON.parse(localStorage.getItem("vr."+k))??d}catch{return d}};
 const put=(k,v)=>{try{localStorage.setItem("vr."+k,JSON.stringify(v))}catch{}};
 const arr=k=>{const v=get(k,[]);return Array.isArray(v)?v:[]};
@@ -247,8 +248,8 @@ function drawDeck(){
     a.append(link);return a}));
   deck.scrollLeft=cur*deck.clientWidth;
 }
-// Stained-glass flames hang left of the rings: the more days this week, the more tongues, panes and jewels. Same geometry as the widget; cropped to the header.
-function fire(t){
+// Stained-glass flames hang left of the rings: the more days this week, the more tongues, panes and jewels. Same geometry as the widget; full strength in the header, a faint fills-only copy left and down behind the verse text.
+function fire(t,soft){
   if(!(t>0))return "";
   const FX=80,FY=46,K=1.6,FB=24.5,rad=Math.PI/180,f=x=>x.toFixed(1);
   const c=[0,1,3,5,7,9,11,12][t],step=[0,0,40,40,36,32,30,30][t],Hm=8+t*2.5;
@@ -262,7 +263,7 @@ function fire(t){
     let o="",ln="";
     for(const[sw,sh,col]of layers){const d=body(wt*sw,ht*sh,cc*sw);o+=`<path d="${d}" fill="${col}"/>`;ln+=d}
     if(vein)ln+=`M${p(0,0)}C${p(-wt*.2,-ht*.3)} ${p(cc*.2,-ht*.55)} ${p(cc*.8,-ht*.9)}`;
-    return o+`<path d="${ln}" fill="none" stroke="var(--ld)" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>`;
+    return o+(soft?"":`<path d="${ln}" fill="none" stroke="var(--ld)" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>`);
   };
   let o="";
   if(t>=6)for(let k=0;k<c-(t===7?0:1);k++){const a=t===7?list[k]+15:(list[k]+list[k+1])/2;o+=place(a,w0*.7,hOf(a)*.55,[[1,1,"var(--su)"]],false)}
@@ -274,7 +275,7 @@ function fire(t){
     o+=place(a,w0,hOf(a),L,t>=2);
   });
   const ring=(r,col,lw,extra="")=>`<circle cx="${FX}" cy="${FY}" r="${r}" fill="none" stroke="${col}" stroke-width="${lw}" ${extra}/>`;
-  if(t>=5){
+  if(soft){}else if(t>=5){
     const nb=t>=7?12:8,mid=34.9;
     o+=ring(mid,"var(--ld)",6);
     for(let k=0;k<nb;k++){const col=t>=7?(k%2?"var(--su)":"var(--cb)"):(k%2?"var(--am)":"var(--rb)");
@@ -282,10 +283,17 @@ function fire(t){
   }else o+=ring(37,"var(--ld)",1.5)+ring(32.6,"var(--ld)",1.5);
   return o;
 }
+// Full strength inside the 132x84 header window; left and down, a half-strength copy reaching halfway across the verse box.
+function fireDraw(week){
+  const f=$("fire"); if(!(week>0)){f.innerHTML="";return}
+  const W=$("rhead").clientWidth, L=Math.max(0,Math.floor((W-40-132)/2)), D=Math.max(0,Math.floor(deck.clientHeight/2));
+  f.setAttribute("viewBox",`${-L} 0 ${132+L} ${84+D}`); f.style.width=(132+L)+"px"; f.style.height=(84+D)+"px";
+  f.innerHTML=`<clipPath id="fclip"><rect x="0" y="0" width="132" height="84"/></clipPath><g opacity=".5">${fire(week,true)}</g><g clip-path="url(#fclip)">${fire(week)}</g>`;
+}
 function ring(n,goal,week,streak){
   const arc=(r,share)=>`<circle cx="32" cy="32" r="${r}" fill="none" stroke="var(--t)" stroke-width="7"/>`+
     (share>0?`<circle cx="32" cy="32" r="${r}" fill="none" stroke="var(--r)" stroke-width="7" stroke-linecap="round" pathLength="100" stroke-dasharray="${share*100} 100" transform="rotate(-90 32 32)"/>`:"");
-  $("fire").innerHTML=fire(week); $("ring").innerHTML=arc(28.5,week/7)+arc(19.5,Math.min(1,n/goal))+`<text x="32" y="37" text-anchor="middle" font-size="13" font-weight="700" fill="var(--i)">${n}/${goal}</text>`;
+  fireDraw(week); $("ring").innerHTML=arc(28.5,week/7)+arc(19.5,Math.min(1,n/goal))+`<text x="32" y="37" text-anchor="middle" font-size="13" font-weight="700" fill="var(--i)">${n}/${goal}</text>`;
   $("ring").setAttribute("aria-label",n+" of "+goal+" recites today, "+streak+" day streak");
 }
 function dots(box,n,set){
