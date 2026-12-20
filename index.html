@@ -301,7 +301,7 @@ function draw(){
   ring(n,goal,week,streak); dots($("week"),7,vset); dots($("grid"),56,set);
   $("info").textContent=n+"/"+goal+" today · "+week+" of 7 days";
   $("pasth").textContent="Last 56 days · "+streak+"-day streak";
-  $("recite").textContent="\u2713 Recited"+(vc?" \u00b7 "+vc:"");
+  $("recite").textContent=(vc?"\u2713 "+(vc>1?vc+" ":""):"")+"Recited";
   $("recite").className="wide main"; $("undo").disabled=!vc;
   $("hide").textContent=hidden?"abc":"Aa";
   $("hide").setAttribute("aria-label",hidden?"Show words":"First letters only");
@@ -315,7 +315,7 @@ const short=r=>r.replace("Philippians","Phil").replace("Ephesians","Eph").replac
 function drawList(){
   const all=active(); sel=Math.min(sel,Math.max(0,all.length-1));
   $("otitle").textContent="Reorder \u00b7 "+VERSION; $("then").textContent=all.length>TOP?"then "+short(all[TOP].ref):"";
-  const rows=all.map((v,n)=>{const b=el("button",null,n===sel?"sel":"");b.dataset.n=n;b.append(el("b",n+1),el("span",short(v.ref)+(isM(v)?" \u2713":"")),n===sel?el("i","\u21C5","grip"):el("i"));if(n>=TOP)b.classList.add("below");b.onclick=()=>{sel=n;drawList()};return b});
+  const rows=all.map((v,n)=>{const b=el("button",null,n===sel?"sel":"");b.dataset.n=n;b.append(el("b",n+1),el("span",short(v.ref)+(v.ver?" \u00b7 "+v.ver:"")+(isM(v)?" \u2713":"")),n===sel?el("i","\u21C5","grip"):el("i"));if(n>=TOP)b.classList.add("below");b.onclick=()=>{sel=n;drawList()};return b});
   if(rows.length>TOP)rows.splice(TOP,0,el("p","Stored below the fold"));
   $("list").replaceChildren(...rows);
   $("up").disabled=sel===0; $("top").disabled=sel===0; $("down").disabled=sel>=all.length-1;
