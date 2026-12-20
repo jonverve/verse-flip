@@ -179,7 +179,7 @@ article a{color:inherit;text-decoration:none}
  <button id="back">Back</button>
 </section>
 <script>
-const VERSION="v029", NEED_SCRIPT=4, SCRIPT_URL="https://script.google.com/macros/s/AKfycby0RREHw-W6ZjCGbANhEBtOUtUONxSrcqpSF6ryNZBgctiNY6Oo9D6O6VNHe2tDwq6-/exec", TOP=7, $=id=>document.getElementById(id), deck=$("deck");
+const VERSION="v030", NEED_SCRIPT=4, SCRIPT_URL="https://script.google.com/macros/s/AKfycby0RREHw-W6ZjCGbANhEBtOUtUONxSrcqpSF6ryNZBgctiNY6Oo9D6O6VNHe2tDwq6-/exec", TOP=7, $=id=>document.getElementById(id), deck=$("deck");
 const get=(k,d)=>{try{return JSON.parse(localStorage.getItem("vr."+k))??d}catch{return d}};
 const put=(k,v)=>{try{localStorage.setItem("vr."+k,JSON.stringify(v))}catch{}};
 const arr=k=>{const v=get(k,[]);return Array.isArray(v)?v:[]};
@@ -283,12 +283,14 @@ function fire(t,soft){
   }else o+=ring(37,"var(--ld)",1.5)+ring(32.6,"var(--ld)",1.5);
   return o;
 }
-// Full strength inside the 132x84 header window; left and down, a half-strength copy reaching halfway across the verse box.
+// Full strength inside the 132x84 header window; left and down, a fading copy reaching halfway across the verse box.
 function fireDraw(week){
   const f=$("fire"); if(!(week>0)){f.innerHTML="";return}
   const W=$("rhead").clientWidth, L=Math.max(0,Math.floor((W-40-132)/2)), D=Math.max(0,Math.floor(deck.clientHeight/2));
   f.setAttribute("viewBox",`${-L} 0 ${132+L} ${84+D}`); f.style.width=(132+L)+"px"; f.style.height=(84+D)+"px";
-  f.innerHTML=`<clipPath id="fclip"><rect x="0" y="0" width="132" height="84"/></clipPath><g opacity=".5">${fire(week,true)}</g><g clip-path="url(#fclip)">${fire(week)}</g>`;
+  // The faint copy starts at full strength where the header window ends and fades to nothing at its own left and bottom edges.
+  const box=`x="${-L}" y="0" width="${132+L}" height="${84+D}"`, fade=(id,x1,y1,x2,y2,on)=>`<linearGradient id="${id}g" gradientUnits="userSpaceOnUse" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient><mask id="${id}" maskUnits="userSpaceOnUse" ${box}><rect ${box} fill="${on?`url(#${id}g)`:"#fff"}"/></mask>`;
+  f.innerHTML=`<clipPath id="fclip"><rect x="0" y="0" width="132" height="84"/></clipPath>${fade("fmx",0,0,-L,0,L>0)}${fade("fmy",0,84,0,84+D,D>0)}<g mask="url(#fmx)"><g mask="url(#fmy)">${fire(week,true)}</g></g><g clip-path="url(#fclip)">${fire(week)}</g>`;
 }
 function ring(n,goal,week,streak){
   const arc=(r,share)=>`<circle cx="32" cy="32" r="${r}" fill="none" stroke="var(--t)" stroke-width="7"/>`+
