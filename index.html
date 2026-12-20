@@ -6,8 +6,8 @@
 <meta name="referrer" content="no-referrer"><meta name="robots" content="noindex">
 <title>Verse Ring</title>
 <style>
-:root{--g:#FBFAF7;--i:#222;--m:#5F5A55;--r:#8C2F39;--t:#8C2F3926;--l:#22222233;--e:#2222221f}
-@media(prefers-color-scheme:dark){:root{--g:#1A1715;--i:#F2EFE9;--m:#B9B2AA;--r:#E27A84;--t:#E27A8433;--l:#F2EFE940;--e:#F2EFE91f}}
+:root{--g:#FBFAF7;--i:#222;--m:#5F5A55;--r:#8C2F39;--t:#8C2F3926;--l:#22222233;--e:#2222221f;--gd:#B7791F;--bl:#2F6FB3;--gn:#2E8B57;--fa:#5F5A5559;--w:#fff}
+@media(prefers-color-scheme:dark){:root{--g:#1A1715;--i:#F2EFE9;--m:#B9B2AA;--r:#E27A84;--t:#E27A8433;--l:#F2EFE940;--e:#F2EFE91f;--gd:#F2C14E;--bl:#7DB7F0;--gn:#6FCF97;--fa:#B9B2AA59}}
 *{box-sizing:border-box;margin:0;padding:0}
 [hidden]{display:none!important}
 *{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
@@ -28,7 +28,7 @@ header{display:flex;gap:12px;align-items:center;padding:14px 20px 6px}
 header div{flex:1;min-width:0}
 h1{font-size:22px;line-height:1.25}
 #tag{border:0;min-height:36px;color:var(--r);font-size:15px;text-align:left}
-svg.ring{width:64px;height:64px;flex:none;cursor:pointer}
+svg.ring{width:82px;height:82px;flex:none;cursor:pointer;margin:-9px}
 #tbody{flex:1;overflow-y:auto;padding:8px 20px;display:flex;flex-direction:column;gap:14px;overscroll-behavior:contain}
 #tstats{display:flex;gap:22px}
 #tstats b{display:block;font-size:34px;line-height:1.1}
@@ -100,7 +100,7 @@ article a{color:inherit;text-decoration:none}
 <div id="dbg" hidden style="position:fixed;left:0;right:0;top:0;z-index:99;background:#fff3f3;color:#7a1f1f;padding:10px 14px;font:14px/1.35 system-ui;border-bottom:1px solid #d9a0a0"><div id="dmsg"></div><button id="dreset" style="margin-top:8px;font:inherit;padding:8px 12px">Reset saved data and reload</button> <button id="dsteps" hidden style="margin-top:8px;font:inherit;padding:8px 12px">Update steps</button> <button id="dhide" style="margin-top:8px;font:inherit;padding:8px 12px">Hide</button></div>
 <section class="view" id="reader">
  <header><div><h1 id="ref"></h1><button id="tag"></button></div>
-  <svg class="ring" id="ring" viewBox="0 0 64 64" role="button" tabindex="0"></svg></header>
+  <svg class="ring" id="ring" viewBox="-9.14 -9.14 82.29 82.29" role="button" tabindex="0"></svg></header>
  <main id="deck"></main>
  <div class="row"><span class="dots" id="week"></span><span id="info"></span><button id="undo" aria-label="Undo the last recite" style="min-height:36px;flex:none;padding:0 12px;font-size:15px">Undo</button></div>
  <div class="row">
@@ -175,7 +175,7 @@ article a{color:inherit;text-decoration:none}
  <button id="back">Back</button>
 </section>
 <script>
-const VERSION="v022", NEED_SCRIPT=4, SCRIPT_URL="https://script.google.com/macros/s/AKfycby0RREHw-W6ZjCGbANhEBtOUtUONxSrcqpSF6ryNZBgctiNY6Oo9D6O6VNHe2tDwq6-/exec", TOP=7, $=id=>document.getElementById(id), deck=$("deck");
+const VERSION="v023", NEED_SCRIPT=4, SCRIPT_URL="https://script.google.com/macros/s/AKfycby0RREHw-W6ZjCGbANhEBtOUtUONxSrcqpSF6ryNZBgctiNY6Oo9D6O6VNHe2tDwq6-/exec", TOP=7, $=id=>document.getElementById(id), deck=$("deck");
 const get=(k,d)=>{try{return JSON.parse(localStorage.getItem("vr."+k))??d}catch{return d}};
 const put=(k,v)=>{try{localStorage.setItem("vr."+k,JSON.stringify(v))}catch{}};
 const arr=k=>{const v=get(k,[]);return Array.isArray(v)?v:[]};
@@ -244,10 +244,32 @@ function drawDeck(){
     a.append(link);return a}));
   deck.scrollLeft=cur*deck.clientWidth;
 }
+// Light gathers round the rings as the week fills: 1 day a plain hairline, 7 days a full burst. Same geometry as the widget, on a 72-point grid.
+function glow(t){
+  if(!(t>0))return "";
+  const P=(a,r)=>[(36+r*Math.cos(a)).toFixed(2),(36+r*Math.sin(a)).toFixed(2)];
+  const halo=(r,c,lw)=>`<circle cx="36" cy="36" r="${r}" fill="none" stroke="${c}" stroke-width="${lw}"/>`;
+  const rays=(n,c,pick)=>{let d="";for(let i=0;i<n;i++){const len=pick(i);if(!len)continue;const a=-Math.PI/2+i*2*Math.PI/n,p=P(a,31.5),q=P(a,31.5+len);d+=`M${p} L${q} `}return d?`<path d="${d}" fill="none" stroke="${c}" stroke-width="1.6" stroke-linecap="round"/>`:""};
+  const spark=(x,y,r,c)=>`<path d="M${x} ${y-r} Q${x} ${y} ${x+r} ${y} Q${x} ${y} ${x} ${y+r} Q${x} ${y} ${x-r} ${y} Q${x} ${y} ${x} ${y-r}Z" fill="${c}"/>`;
+  const dot=(x,y,r,c)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${c}"/>`;
+  const corners=f=>[[1,1],[-1,1],[1,-1],[-1,-1]].map(([sx,sy],i)=>f(36+sx*28,36+sy*28,i)).join("");
+  const G="var(--gd)",R="var(--r)";
+  let o=(t>=6?`<circle cx="36" cy="36" r="32" fill="none" stroke="var(--gd)" stroke-opacity="${t>=7?.3:.18}" stroke-width="6"/>`:"")+(t>=5?halo(31,G,t>=7?1.6:1):halo(31,t>=4?R:"var(--fa)",1));
+  if(t===2)for(let i=0;i<4;i++){const[x,y]=P(i*Math.PI/2,31);o+=dot(x,y,1.8,R)}
+  if(t===3)o+=rays(8,R,()=>2.5);
+  if(t===4)o+=rays(12,R,i=>i%2?2:3.6);
+  if(t===5)o+=rays(16,R,i=>i%4===0?3.6:0)+rays(16,G,i=>i%2?2.2:0)+corners((x,y)=>spark(x,y,5,G));
+  if(t===6)o+=halo(29.6,G,.8)+rays(24,R,i=>i%3===0?3.6:0)+rays(24,G,i=>i%3?2.4:0)+corners((x,y)=>spark(x,y,6.5,G))+dot(69,36,1.6,G)+dot(3,36,1.6,G);
+  if(t>=7){
+    o+=halo(29.6,G,.8)+rays(24,R,i=>i%2===0?3.8:0)+rays(24,G,i=>i%2?2.6:0)+corners((x,y)=>spark(x,y,7.5,G))+corners((x,y,i)=>dot(x+(i%2?5:-5),y+(i<2?-7:7),1.3,"var(--w)"));
+    [[32,21,"var(--bl)"],[21,32,"var(--gn)"],[-32,21,"var(--gn)"],[-21,32,"var(--bl)"],[32,-21,R],[21,-32,G],[-32,-21,G],[-21,-32,R]].forEach(([x,y,c])=>o+=dot(36+x,36+y,2.2,c));
+  }
+  return `<g transform="translate(32 32) scale(1.14286) translate(-36 -36)" aria-hidden="true">${o}</g>`;
+}
 function ring(n,goal,week,streak){
   const arc=(r,share)=>`<circle cx="32" cy="32" r="${r}" fill="none" stroke="var(--t)" stroke-width="7"/>`+
     (share>0?`<circle cx="32" cy="32" r="${r}" fill="none" stroke="var(--r)" stroke-width="7" stroke-linecap="round" pathLength="100" stroke-dasharray="${share*100} 100" transform="rotate(-90 32 32)"/>`:"");
-  $("ring").innerHTML=arc(28.5,week/7)+arc(19.5,Math.min(1,n/goal))+`<text x="32" y="37" text-anchor="middle" font-size="13" font-weight="700" fill="var(--i)">${n}/${goal}</text>`;
+  $("ring").innerHTML=glow(week)+arc(28.5,week/7)+arc(19.5,Math.min(1,n/goal))+`<text x="32" y="37" text-anchor="middle" font-size="13" font-weight="700" fill="var(--i)">${n}/${goal}</text>`;
   $("ring").setAttribute("aria-label",n+" of "+goal+" recites today, "+streak+" day streak");
 }
 function dots(box,n,set){
