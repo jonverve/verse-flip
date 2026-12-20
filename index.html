@@ -82,7 +82,8 @@ article a{color:inherit;text-decoration:none}
 #list button.over{box-shadow:0 -3px 0 var(--r)}
 #list button.lift{opacity:.55}
 #list .grip{margin-left:auto;width:44px;align-self:stretch;display:flex;align-items:center;justify-content:center;color:var(--m);font-size:22px;touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab}
-#list p{color:var(--m);font-size:13px;padding:10px;border-top:1px solid var(--l)}
+#list p,#vlist p{color:var(--m);font-size:13px;padding:10px;border-top:1px solid var(--l)}
+#list button small{color:var(--m);font-size:13px;font-weight:400;margin-left:6px}
 #setup{overflow-y:auto;padding:20px;gap:12px}
 #setup ol{padding-left:20px;display:flex;flex-direction:column;gap:8px}
 #setup input{width:100%;padding:0 12px;font-size:16px}
@@ -178,7 +179,7 @@ article a{color:inherit;text-decoration:none}
  <button id="back">Back</button>
 </section>
 <script>
-const VERSION="v028", NEED_SCRIPT=4, SCRIPT_URL="https://script.google.com/macros/s/AKfycby0RREHw-W6ZjCGbANhEBtOUtUONxSrcqpSF6ryNZBgctiNY6Oo9D6O6VNHe2tDwq6-/exec", TOP=7, $=id=>document.getElementById(id), deck=$("deck");
+const VERSION="v029", NEED_SCRIPT=4, SCRIPT_URL="https://script.google.com/macros/s/AKfycby0RREHw-W6ZjCGbANhEBtOUtUONxSrcqpSF6ryNZBgctiNY6Oo9D6O6VNHe2tDwq6-/exec", TOP=7, $=id=>document.getElementById(id), deck=$("deck");
 const get=(k,d)=>{try{return JSON.parse(localStorage.getItem("vr."+k))??d}catch{return d}};
 const put=(k,v)=>{try{localStorage.setItem("vr."+k,JSON.stringify(v))}catch{}};
 const arr=k=>{const v=get(k,[]);return Array.isArray(v)?v:[]};
@@ -322,8 +323,8 @@ const short=r=>r.replace("Philippians","Phil").replace("Ephesians","Eph").replac
 function drawList(){
   const all=active(); sel=Math.min(sel,Math.max(0,all.length-1));
   $("otitle").textContent="Reorder \u00b7 "+VERSION;
-  const rows=all.map((v,n)=>{const b=el("button",null,n===sel?"sel":"");b.dataset.n=n;b.append(el("b",n+1),el("span",short(v.ref)+(isM(v)?" \u2713":"")),n===sel?el("i","\u21C5","grip"):el("i"));if(n>=TOP)b.classList.add("below");b.onclick=()=>{sel=n;drawList()};return b});
-  if(rows.length>TOP)rows.splice(TOP,0,el("p","Stored below the fold"));
+  const rows=all.map((v,n)=>{const b=el("button",null,n===sel?"sel":"");b.dataset.n=n;b.append(el("b",n+1),(()=>{const sp=el("span",short(v.ref)+(isM(v)?" \u2713":""));sp.append(el("small",v.ver));return sp})(),n===sel?el("i","\u21C5","grip"):el("i"));if(n>=TOP)b.classList.add("below");b.onclick=()=>{sel=n;drawList()};return b});
+  if(rows.length>TOP)rows.splice(TOP,0,el("p","Not on the widget \u00b7 "+(rows.length-TOP)+" stored"));
   $("list").replaceChildren(...rows);
   $("up").disabled=sel===0; $("top").disabled=sel===0; $("down").disabled=sel>=all.length-1;
   $("mem").textContent=isM(all[sel])?"\u2713 Memorized":"Memorized"; $("mem").classList.toggle("on",isM(all[sel])); $("mem").disabled=$("ret").disabled=!all.length;
@@ -426,7 +427,8 @@ const MAXV=100;
 function drawVerses(){
   const all=ordered(), out=all.filter(isR); $("vcount").textContent=all.length+" verses"; $("vadd").disabled=all.length>=MAXV;
   const row=v=>{const b=el("button");b.append(el("span",v.ref+(isM(v)?" \u2713":"")),el("em",v.ver+(v.note?" \u00b7 "+v.note:"")));b.onclick=()=>openForm(v);return b};
-  $("vlist").replaceChildren(...all.filter(v=>!isR(v)).map(row),...(out.length?[el("h2","Out of rotation"),...out.map(row)]:[]));
+  const live=all.filter(v=>!isR(v)).map(row);if(live.length>TOP)live.splice(TOP,0,el("p","Not on the widget \u00b7 "+(live.length-TOP)+" stored"));
+  $("vlist").replaceChildren(...live,...(out.length?[el("h2","Out of rotation"),...out.map(row)]:[]));
 }
 function openForm(v){
   editing=v?v.ref:null; armed=0; $("vtitle").textContent=v?"Edit verse":"Add verse";
