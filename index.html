@@ -73,7 +73,6 @@ article a{color:inherit;text-decoration:none}
 #status{border:0;min-height:36px;color:var(--m);font-size:13px;margin:0 16px 4px}
 #list{flex:1;overflow-y:auto;padding:0 16px}
 #list button{display:flex;width:100%;gap:8px;align-items:center;text-align:left;border:0;border-radius:8px;min-height:36px;padding:0 8px;font-size:15px}
-#then{color:var(--m);font-size:13px;align-self:center}
 #order .row #up,#order .row #down,#order .row #top{flex:none;width:72px;min-height:40px;border-radius:10px}
 #order .row #ok{min-height:40px;border-radius:10px}
 #list button b{width:22px;color:var(--m);font-weight:400;font-size:13px}
@@ -117,7 +116,7 @@ article a{color:inherit;text-decoration:none}
  <button id="status"></button>
 </section>
 <section class="view" id="order" hidden>
- <header><div><h1 id="otitle">Reorder</h1></div><span id="then"></span></header>
+ <header><div><h1 id="otitle">Reorder</h1></div></header>
  <div id="list"></div>
  <div class="row"><button id="mem" class="wide">Memorized</button><button id="ret" class="wide">Retire</button></div>
  <div class="row"><button id="up" aria-label="Move up">&#8963;</button><button id="down" aria-label="Move down">&#8964;</button><button id="top" aria-label="Move to top">Top</button><button id="ok" class="wide main">Done</button></div>
@@ -179,7 +178,7 @@ article a{color:inherit;text-decoration:none}
  <button id="back">Back</button>
 </section>
 <script>
-const VERSION="v027", NEED_SCRIPT=4, SCRIPT_URL="https://script.google.com/macros/s/AKfycby0RREHw-W6ZjCGbANhEBtOUtUONxSrcqpSF6ryNZBgctiNY6Oo9D6O6VNHe2tDwq6-/exec", TOP=7, $=id=>document.getElementById(id), deck=$("deck");
+const VERSION="v028", NEED_SCRIPT=4, SCRIPT_URL="https://script.google.com/macros/s/AKfycby0RREHw-W6ZjCGbANhEBtOUtUONxSrcqpSF6ryNZBgctiNY6Oo9D6O6VNHe2tDwq6-/exec", TOP=7, $=id=>document.getElementById(id), deck=$("deck");
 const get=(k,d)=>{try{return JSON.parse(localStorage.getItem("vr."+k))??d}catch{return d}};
 const put=(k,v)=>{try{localStorage.setItem("vr."+k,JSON.stringify(v))}catch{}};
 const arr=k=>{const v=get(k,[]);return Array.isArray(v)?v:[]};
@@ -322,7 +321,7 @@ function draw(){
 const short=r=>r.replace("Philippians","Phil").replace("Ephesians","Eph").replace("Corinthians","Cor").replace("Timothy","Tim").replace("Galatians","Gal").replace("Hebrews","Heb").replace(", 20, 26","+");
 function drawList(){
   const all=active(); sel=Math.min(sel,Math.max(0,all.length-1));
-  $("otitle").textContent="Reorder \u00b7 "+VERSION; $("then").textContent=all.length>TOP?"then "+short(all[TOP].ref):"";
+  $("otitle").textContent="Reorder \u00b7 "+VERSION;
   const rows=all.map((v,n)=>{const b=el("button",null,n===sel?"sel":"");b.dataset.n=n;b.append(el("b",n+1),el("span",short(v.ref)+(isM(v)?" \u2713":"")),n===sel?el("i","\u21C5","grip"):el("i"));if(n>=TOP)b.classList.add("below");b.onclick=()=>{sel=n;drawList()};return b});
   if(rows.length>TOP)rows.splice(TOP,0,el("p","Stored below the fold"));
   $("list").replaceChildren(...rows);
