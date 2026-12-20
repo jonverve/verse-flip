@@ -6,8 +6,8 @@
 <meta name="referrer" content="no-referrer"><meta name="robots" content="noindex">
 <title>Verse Ring</title>
 <style>
-:root{--g:#FBFAF7;--i:#222;--m:#5F5A55;--r:#8C2F39;--t:#8C2F3926;--l:#22222233;--e:#2222221f;--gd:#B7791F;--bl:#2F6FB3;--gn:#2E8B57;--fa:#5F5A5559;--w:#fff}
-@media(prefers-color-scheme:dark){:root{--g:#1A1715;--i:#F2EFE9;--m:#B9B2AA;--r:#E27A84;--t:#E27A8433;--l:#F2EFE940;--e:#F2EFE91f;--gd:#F2C14E;--bl:#7DB7F0;--gn:#6FCF97;--fa:#B9B2AA59}}
+:root{--g:#FBFAF7;--i:#222;--m:#5F5A55;--r:#8C2F39;--t:#8C2F3926;--l:#22222233;--e:#2222221f;--ld:#2A211C;--rb:#B3242F;--rb2:#8E1B26;--or:#E8782A;--am:#F2A93B;--su:#F7D154;--cb:#2C5AA0}
+@media(prefers-color-scheme:dark){:root{--g:#1A1715;--i:#F2EFE9;--m:#B9B2AA;--r:#E27A84;--t:#E27A8433;--l:#F2EFE940;--e:#F2EFE91f;--ld:#0D0A08;--rb:#D9434D;--rb2:#B3303A;--or:#F28C38;--am:#F5B84E;--su:#F7D154;--cb:#4A86D6}}
 *{box-sizing:border-box;margin:0;padding:0}
 [hidden]{display:none!important}
 *{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
@@ -28,7 +28,10 @@ header{display:flex;gap:12px;align-items:center;padding:14px 20px 6px}
 header div{flex:1;min-width:0}
 h1{font-size:22px;line-height:1.25}
 #tag{border:0;min-height:36px;color:var(--r);font-size:15px;text-align:left}
-svg.ring{width:82px;height:82px;flex:none;cursor:pointer;margin:-9px}
+svg.ring{width:64px;height:64px;flex:none;cursor:pointer}
+#rhead{position:relative;overflow:hidden;min-height:84px}
+#rhead>div,#rhead>svg.ring{position:relative;z-index:1}
+#fire{position:absolute;right:0;top:0;width:132px;height:84px;pointer-events:none}
 #tbody{flex:1;overflow-y:auto;padding:8px 20px;display:flex;flex-direction:column;gap:14px;overscroll-behavior:contain}
 #tstats{display:flex;gap:22px}
 #tstats b{display:block;font-size:34px;line-height:1.1}
@@ -99,8 +102,8 @@ article a{color:inherit;text-decoration:none}
 </style></head><body>
 <div id="dbg" hidden style="position:fixed;left:0;right:0;top:0;z-index:99;background:#fff3f3;color:#7a1f1f;padding:10px 14px;font:14px/1.35 system-ui;border-bottom:1px solid #d9a0a0"><div id="dmsg"></div><button id="dreset" style="margin-top:8px;font:inherit;padding:8px 12px">Reset saved data and reload</button> <button id="dsteps" hidden style="margin-top:8px;font:inherit;padding:8px 12px">Update steps</button> <button id="dhide" style="margin-top:8px;font:inherit;padding:8px 12px">Hide</button></div>
 <section class="view" id="reader">
- <header><div><h1 id="ref"></h1><button id="tag"></button></div>
-  <svg class="ring" id="ring" viewBox="-9.14 -9.14 82.29 82.29" role="button" tabindex="0"></svg></header>
+ <header id="rhead"><svg id="fire" viewBox="0 0 132 84" aria-hidden="true"></svg><div><h1 id="ref"></h1><button id="tag"></button></div>
+  <svg class="ring" id="ring" viewBox="0 0 64 64" role="button" tabindex="0"></svg></header>
  <main id="deck"></main>
  <div class="row"><span class="dots" id="week"></span><span id="info"></span><button id="undo" aria-label="Undo the last recite" style="min-height:36px;flex:none;padding:0 12px;font-size:15px">Undo</button></div>
  <div class="row">
@@ -175,7 +178,7 @@ article a{color:inherit;text-decoration:none}
  <button id="back">Back</button>
 </section>
 <script>
-const VERSION="v023", NEED_SCRIPT=4, SCRIPT_URL="https://script.google.com/macros/s/AKfycby0RREHw-W6ZjCGbANhEBtOUtUONxSrcqpSF6ryNZBgctiNY6Oo9D6O6VNHe2tDwq6-/exec", TOP=7, $=id=>document.getElementById(id), deck=$("deck");
+const VERSION="v024", NEED_SCRIPT=4, SCRIPT_URL="https://script.google.com/macros/s/AKfycby0RREHw-W6ZjCGbANhEBtOUtUONxSrcqpSF6ryNZBgctiNY6Oo9D6O6VNHe2tDwq6-/exec", TOP=7, $=id=>document.getElementById(id), deck=$("deck");
 const get=(k,d)=>{try{return JSON.parse(localStorage.getItem("vr."+k))??d}catch{return d}};
 const put=(k,v)=>{try{localStorage.setItem("vr."+k,JSON.stringify(v))}catch{}};
 const arr=k=>{const v=get(k,[]);return Array.isArray(v)?v:[]};
@@ -244,32 +247,45 @@ function drawDeck(){
     a.append(link);return a}));
   deck.scrollLeft=cur*deck.clientWidth;
 }
-// Light gathers round the rings as the week fills: 1 day a plain hairline, 7 days a full burst. Same geometry as the widget, on a 72-point grid.
-function glow(t){
+// Stained-glass flames hang left of the rings: the more days this week, the more tongues, panes and jewels. Same geometry as the widget; cropped to the header.
+function fire(t){
   if(!(t>0))return "";
-  const P=(a,r)=>[(36+r*Math.cos(a)).toFixed(2),(36+r*Math.sin(a)).toFixed(2)];
-  const halo=(r,c,lw)=>`<circle cx="36" cy="36" r="${r}" fill="none" stroke="${c}" stroke-width="${lw}"/>`;
-  const rays=(n,c,pick)=>{let d="";for(let i=0;i<n;i++){const len=pick(i);if(!len)continue;const a=-Math.PI/2+i*2*Math.PI/n,p=P(a,31.5),q=P(a,31.5+len);d+=`M${p} L${q} `}return d?`<path d="${d}" fill="none" stroke="${c}" stroke-width="1.6" stroke-linecap="round"/>`:""};
-  const spark=(x,y,r,c)=>`<path d="M${x} ${y-r} Q${x} ${y} ${x+r} ${y} Q${x} ${y} ${x} ${y+r} Q${x} ${y} ${x-r} ${y} Q${x} ${y} ${x} ${y-r}Z" fill="${c}"/>`;
-  const dot=(x,y,r,c)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${c}"/>`;
-  const corners=f=>[[1,1],[-1,1],[1,-1],[-1,-1]].map(([sx,sy],i)=>f(36+sx*28,36+sy*28,i)).join("");
-  const G="var(--gd)",R="var(--r)";
-  let o=(t>=6?`<circle cx="36" cy="36" r="32" fill="none" stroke="var(--gd)" stroke-opacity="${t>=7?.3:.18}" stroke-width="6"/>`:"")+(t>=5?halo(31,G,t>=7?1.6:1):halo(31,t>=4?R:"var(--fa)",1));
-  if(t===2)for(let i=0;i<4;i++){const[x,y]=P(i*Math.PI/2,31);o+=dot(x,y,1.8,R)}
-  if(t===3)o+=rays(8,R,()=>2.5);
-  if(t===4)o+=rays(12,R,i=>i%2?2:3.6);
-  if(t===5)o+=rays(16,R,i=>i%4===0?3.6:0)+rays(16,G,i=>i%2?2.2:0)+corners((x,y)=>spark(x,y,5,G));
-  if(t===6)o+=halo(29.6,G,.8)+rays(24,R,i=>i%3===0?3.6:0)+rays(24,G,i=>i%3?2.4:0)+corners((x,y)=>spark(x,y,6.5,G))+dot(69,36,1.6,G)+dot(3,36,1.6,G);
-  if(t>=7){
-    o+=halo(29.6,G,.8)+rays(24,R,i=>i%2===0?3.8:0)+rays(24,G,i=>i%2?2.6:0)+corners((x,y)=>spark(x,y,7.5,G))+corners((x,y,i)=>dot(x+(i%2?5:-5),y+(i<2?-7:7),1.3,"var(--w)"));
-    [[32,21,"var(--bl)"],[21,32,"var(--gn)"],[-32,21,"var(--gn)"],[-21,32,"var(--bl)"],[32,-21,R],[21,-32,G],[-32,-21,G],[-21,-32,R]].forEach(([x,y,c])=>o+=dot(36+x,36+y,2.2,c));
-  }
-  return `<g transform="translate(32 32) scale(1.14286) translate(-36 -36)" aria-hidden="true">${o}</g>`;
+  const FX=80,FY=46,K=1.6,FB=24.5,rad=Math.PI/180,f=x=>x.toFixed(1);
+  const c=[0,1,3,5,7,9,11,12][t],step=[0,0,40,40,36,32,30,30][t],Hm=8+t*2.5;
+  const list=Array.from({length:c},(_,k)=>t===7?k*30:(k-(c-1)/2)*step);
+  const hOf=a=>Hm*(.45+.55*(.5+.5*Math.cos(a*rad)));
+  const w0=t===1?4.2:Math.min(5.2,FB*step*rad*.4||4.2);
+  const place=(a,wt,ht,layers,vein)=>{
+    const phi=(a-90)*rad,bx=50+FB*Math.sin(phi),by=50-FB*Math.cos(phi),cs=Math.cos(phi),sn=Math.sin(phi),cc=wt*.75;
+    const p=(x,y)=>f(FX+K*(bx+x*cs-y*sn-50))+" "+f(FY+K*(by+x*sn+y*cs-50));
+    const body=(w,h,q)=>`M${p(-w,0)}C${p(-w*1.15,-h*.3)} ${p(-w*.15,-h*.52)} ${p(q*.55,-h*.76)}C${p(q*.85,-h*.88)} ${p(q,-h*.95)} ${p(q,-h)}C${p(q*.95,-h*.8)} ${p(w*1.25,-h*.52)} ${p(w*.85,-h*.26)}C${p(w*.65,-h*.1)} ${p(w*.9,-h*.04)} ${p(w,0)}Z`;
+    let o="",ln="";
+    for(const[sw,sh,col]of layers){const d=body(wt*sw,ht*sh,cc*sw);o+=`<path d="${d}" fill="${col}"/>`;ln+=d}
+    if(vein)ln+=`M${p(0,0)}C${p(-wt*.2,-ht*.3)} ${p(cc*.2,-ht*.55)} ${p(cc*.8,-ht*.9)}`;
+    return o+`<path d="${ln}" fill="none" stroke="var(--ld)" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>`;
+  };
+  let o="";
+  if(t>=6)for(let k=0;k<c-(t===7?0:1);k++){const a=t===7?list[k]+15:(list[k]+list[k+1])/2;o+=place(a,w0*.7,hOf(a)*.55,[[1,1,"var(--su)"]],false)}
+  const dist=a=>Math.abs(((a+180)%360+360)%360-180);
+  [...list.keys()].sort((p,q)=>dist(list[q])-dist(list[p])).forEach(k=>{
+    const a=list[k],alt=k%2,L=[[1,1,t>=4&&alt?"var(--rb2)":"var(--rb)"]];
+    if(t>=3)L.push([.62,.66,t>=4&&alt?"var(--am)":"var(--or)"]);
+    if(t>=5)L.push([.28,.36,"var(--su)"]);
+    o+=place(a,w0,hOf(a),L,t>=2);
+  });
+  const ring=(r,col,lw,extra="")=>`<circle cx="${FX}" cy="${FY}" r="${r}" fill="none" stroke="${col}" stroke-width="${lw}" ${extra}/>`;
+  if(t>=5){
+    const nb=t>=7?12:8,mid=34.9;
+    o+=ring(mid,"var(--ld)",6);
+    for(let k=0;k<nb;k++){const col=t>=7?(k%2?"var(--su)":"var(--cb)"):(k%2?"var(--am)":"var(--rb)");
+      o+=ring(mid,col,4.2,`pathLength="100" stroke-dasharray="${f(100/nb*.94)} 100" stroke-dashoffset="${f(-(k+.03)*100/nb)}" transform="rotate(-90 ${FX} ${FY})"`)}
+  }else o+=ring(37,"var(--ld)",1.5)+ring(32.6,"var(--ld)",1.5);
+  return o;
 }
 function ring(n,goal,week,streak){
   const arc=(r,share)=>`<circle cx="32" cy="32" r="${r}" fill="none" stroke="var(--t)" stroke-width="7"/>`+
     (share>0?`<circle cx="32" cy="32" r="${r}" fill="none" stroke="var(--r)" stroke-width="7" stroke-linecap="round" pathLength="100" stroke-dasharray="${share*100} 100" transform="rotate(-90 32 32)"/>`:"");
-  $("ring").innerHTML=glow(week)+arc(28.5,week/7)+arc(19.5,Math.min(1,n/goal))+`<text x="32" y="37" text-anchor="middle" font-size="13" font-weight="700" fill="var(--i)">${n}/${goal}</text>`;
+  $("fire").innerHTML=fire(week); $("ring").innerHTML=arc(28.5,week/7)+arc(19.5,Math.min(1,n/goal))+`<text x="32" y="37" text-anchor="middle" font-size="13" font-weight="700" fill="var(--i)">${n}/${goal}</text>`;
   $("ring").setAttribute("aria-label",n+" of "+goal+" recites today, "+streak+" day streak");
 }
 function dots(box,n,set){
