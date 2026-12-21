@@ -179,7 +179,7 @@ article a{color:inherit;text-decoration:none}
  <button id="back">Back</button>
 </section>
 <script>
-const VERSION="v030", NEED_SCRIPT=4, SCRIPT_URL="https://script.google.com/macros/s/AKfycby0RREHw-W6ZjCGbANhEBtOUtUONxSrcqpSF6ryNZBgctiNY6Oo9D6O6VNHe2tDwq6-/exec", TOP=7, $=id=>document.getElementById(id), deck=$("deck");
+const VERSION="v031", NEED_SCRIPT=4, SCRIPT_URL="https://script.google.com/macros/s/AKfycby0RREHw-W6ZjCGbANhEBtOUtUONxSrcqpSF6ryNZBgctiNY6Oo9D6O6VNHe2tDwq6-/exec", TOP=7, $=id=>document.getElementById(id), deck=$("deck");
 const get=(k,d)=>{try{return JSON.parse(localStorage.getItem("vr."+k))??d}catch{return d}};
 const put=(k,v)=>{try{localStorage.setItem("vr."+k,JSON.stringify(v))}catch{}};
 const arr=k=>{const v=get(k,[]);return Array.isArray(v)?v:[]};
@@ -260,10 +260,10 @@ function fire(t,soft){
     const phi=(a-90)*rad,bx=50+FB*Math.sin(phi),by=50-FB*Math.cos(phi),cs=Math.cos(phi),sn=Math.sin(phi),cc=wt*.75;
     const p=(x,y)=>f(FX+K*(bx+x*cs-y*sn-50))+" "+f(FY+K*(by+x*sn+y*cs-50));
     const body=(w,h,q)=>`M${p(-w,0)}C${p(-w*1.15,-h*.3)} ${p(-w*.15,-h*.52)} ${p(q*.55,-h*.76)}C${p(q*.85,-h*.88)} ${p(q,-h*.95)} ${p(q,-h)}C${p(q*.95,-h*.8)} ${p(w*1.25,-h*.52)} ${p(w*.85,-h*.26)}C${p(w*.65,-h*.1)} ${p(w*.9,-h*.04)} ${p(w,0)}Z`;
-    let o="",ln="";
-    for(const[sw,sh,col]of layers){const d=body(wt*sw,ht*sh,cc*sw);o+=`<path d="${d}" fill="${col}"/>`;ln+=d}
-    if(vein)ln+=`M${p(0,0)}C${p(-wt*.2,-ht*.3)} ${p(cc*.2,-ht*.55)} ${p(cc*.8,-ht*.9)}`;
-    return o+(soft?"":`<path d="${ln}" fill="none" stroke="var(--ld)" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>`);
+    // Fills only: the flames have no dark outline or vein (v031).
+    let o="";
+    for(const[sw,sh,col]of layers)o+=`<path d="${body(wt*sw,ht*sh,cc*sw)}" fill="${col}"/>`;
+    return o;
   };
   let o="";
   if(t>=6)for(let k=0;k<c-(t===7?0:1);k++){const a=t===7?list[k]+15:(list[k]+list[k+1])/2;o+=place(a,w0*.7,hOf(a)*.55,[[1,1,"var(--su)"]],false)}
